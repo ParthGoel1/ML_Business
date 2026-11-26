@@ -1,0 +1,152 @@
+[
+  {
+    "decision_date": "1990-01-31",
+    "industry": "Banks",
+    "split": "train",
+    "six_month_raw_returns": {
+      "1989-08-31": 0.0144,
+      "1989-09-30": 0.0282,
+      "1989-10-31": -0.0861,
+      "1989-11-30": -0.0283,
+      "1989-12-31": -0.0289,
+      "1990-01-31": -0.0962
+    },
+    "momentum_12_1_start": "1989-02-28",
+    "momentum_12_1_end": "1989-12-31",
+    "daily_beta_start": "1989-02-02",
+    "daily_beta_end": "1990-01-31",
+    "target_start": "1990-02-01",
+    "target_end": "1990-04-30",
+    "future_daily_count": 61,
+    "manual_checks": {
+      "momentum_6m": -0.1870683894907441,
+      "momentum_12_1": 0.12477258452524853,
+      "beta_252d": 1.0128713269419183,
+      "future_industry_return_3m": -0.036634992219999885,
+      "target_volatility_3m": 0.1332616339460357
+    },
+    "features": {
+      "momentum_1m": -0.0962,
+      "momentum_6m": -0.1870683894907441,
+      "momentum_12_1": 0.12477258452524853,
+      "volatility_21d": 0.1536241777846183,
+      "volatility_63d": 0.1618417546506065,
+      "volatility_252d": 0.1374079435411475,
+      "volatility_ratio_21_252": 1.1180152604395448,
+      "drawdown_252d": -0.25062243322643596,
+      "beta_252d": 1.0128713269419183,
+      "market_momentum_3m": -0.03935767914099986,
+      "market_volatility_63d": 0.12238601016403373,
+      "market_breadth_3m": 0.1836734693877551,
+      "smb_3m": -0.047,
+      "hml_3m": -0.0014999999999999996
+    },
+    "targets": {
+      "future_industry_return_3m": -0.036634992219999885,
+      "future_market_return_3m": 0.014195564618999956,
+      "future_excess_return_3m": -0.05083055683899984,
+      "target_outperformance": 0.0,
+      "target_volatility_3m": 0.1332616339460357
+    }
+  },
+  {
+    "decision_date": "2008-09-30",
+    "industry": "Oil",
+    "split": "train",
+    "six_month_raw_returns": {
+      "2008-04-30": 0.1029,
+      "2008-05-31": 0.0359,
+      "2008-06-30": 0.0203,
+      "2008-07-31": -0.1528,
+      "2008-08-31": 0.0026,
+      "2008-09-30": -0.1093
+    },
+    "momentum_12_1_start": "2007-10-31",
+    "momentum_12_1_end": "2008-08-31",
+    "daily_beta_start": "2007-10-02",
+    "daily_beta_end": "2008-09-30",
+    "target_start": "2008-10-01",
+    "target_end": "2008-12-31",
+    "future_daily_count": 64,
+    "manual_checks": {
+      "momentum_6m": -0.11808453944577135,
+      "momentum_12_1": -0.018730987931546927,
+      "beta_252d": 0.9254841732578387,
+      "future_industry_return_3m": -0.17619716671999996,
+      "target_volatility_3m": 0.9775591836303316
+    },
+    "features": {
+      "momentum_1m": -0.1093,
+      "momentum_6m": -0.11808453944577135,
+      "momentum_12_1": -0.018730987931546927,
+      "volatility_21d": 0.6825027648295646,
+      "volatility_63d": 0.4839191294740968,
+      "volatility_252d": 0.3359555809189626,
+      "volatility_ratio_21_252": 2.031526795782548,
+      "drawdown_252d": -0.30502927986609285,
+      "beta_252d": 0.9254841732578388,
+      "market_momentum_3m": -0.08246563679999996,
+      "market_volatility_63d": 0.34559987305851914,
+      "market_breadth_3m": 0.32653061224489793,
+      "smb_3m": 0.0494,
+      "hml_3m": 0.1237
+    },
+    "targets": {
+      "future_industry_return_3m": -0.17619716671999996,
+      "future_market_return_3m": -0.2215617584959999,
+      "future_excess_return_3m": 0.04536459177599994,
+      "target_outperformance": 1.0,
+      "target_volatility_3m": 0.9775591836303316
+    }
+  },
+  {
+    "decision_date": "2019-12-31",
+    "industry": "Softw",
+    "split": "historical_evaluation",
+    "six_month_raw_returns": {
+      "2019-07-31": 0.0373,
+      "2019-08-31": -0.0225,
+      "2019-09-30": -0.0067,
+      "2019-10-31": 0.0203,
+      "2019-11-30": 0.0546,
+      "2019-12-31": 0.0192
+    },
+    "momentum_12_1_start": "2019-01-31",
+    "momentum_12_1_end": "2019-11-30",
+    "daily_beta_start": "2019-01-02",
+    "daily_beta_end": "2019-12-31",
+    "target_start": "2020-01-01",
+    "target_end": "2020-03-31",
+    "future_daily_count": 62,
+    "manual_checks": {
+      "momentum_6m": 0.10452779215781383,
+      "momentum_12_1": 0.35724046825296085,
+      "beta_252d": 1.212741521051103,
+      "future_industry_return_3m": -0.09941836134399995,
+      "target_volatility_3m": 0.5845559916119715
+    },
+    "features": {
+      "momentum_1m": 0.0192,
+      "momentum_6m": 0.10452779215781383,
+      "momentum_12_1": 0.35724046825296085,
+      "volatility_21d": 0.09378852808312967,
+      "volatility_63d": 0.12444464503312049,
+      "volatility_252d": 0.17759077315323382,
+      "volatility_ratio_21_252": 0.5281159962190403,
+      "drawdown_252d": -0.11163386760543137,
+      "beta_252d": 1.212741521051103,
+      "market_momentum_3m": 0.09391866619799982,
+      "market_volatility_63d": 0.09290934881256134,
+      "market_breadth_3m": 0.9387755102040817,
+      "smb_3m": 0.017499999999999998,
+      "hml_3m": -0.0219
+    },
+    "targets": {
+      "future_industry_return_3m": -0.09941836134399995,
+      "future_market_return_3m": -0.2020006820500001,
+      "future_excess_return_3m": 0.10258232070600015,
+      "target_outperformance": 1.0,
+      "target_volatility_3m": 0.5845559916119715
+    }
+  }
+]

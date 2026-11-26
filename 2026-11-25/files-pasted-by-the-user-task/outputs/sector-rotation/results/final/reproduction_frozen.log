@@ -1,0 +1,8 @@
+Completed src/train_opportunity_models.py --stage evaluate
+Completed src/opportunity_backtest.py
+Completed src/train_risk_models.py --stage evaluate
+Completed src/risk_aware_selection.py --stage evaluate
+Completed src/robustness_analysis.py
+Completed src/consolidate_project.py
+Completed src/build_final_presentation.py
+Verified isolated reproduction: /Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/work/task8_frozen_reproduction

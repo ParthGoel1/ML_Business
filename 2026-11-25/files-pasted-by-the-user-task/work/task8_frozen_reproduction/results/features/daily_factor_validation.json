@@ -1,0 +1,127 @@
+{
+  "source": "F-F_Research_Data_Factors_daily.csv",
+  "raw_sha256": "3f7910502dd6f188748210e5145d95642de1d8cff56c2cf0fa85985299610ff0",
+  "processed_sha256": "3af5f2b1c5881c60caf81d7e1d1f4af5029babec998bf716b8612dd19e33b676",
+  "introductory_lines": [
+    "This file was created by using the 202609 CRSP database.",
+    "The Tbill return is the simple daily rate that, over the number of trading days",
+    "compounds to 1-month TBill rate. The 1-month TBill rate data until 202405 are from Ibbotson Associates. Starting from 202406, the 1-month TBill rate is from ICE BofA US 1-Month Treasury Bill Index.",
+    ""
+  ],
+  "tables": [
+    {
+      "title": "Daily research factors",
+      "header_line": 5,
+      "first_data_line": 6,
+      "last_data_line": 26343,
+      "date_digits": 8,
+      "first_date": "19260701",
+      "last_date": "20260930",
+      "rows": 26338,
+      "columns": [
+        "Mkt-RF",
+        "SMB",
+        "HML",
+        "RF"
+      ]
+    }
+  ],
+  "summary": {
+    "rows": 26338,
+    "data_columns": 5,
+    "csv_columns_including_date": 6,
+    "earliest_date": "1926-07-01",
+    "latest_date": "2026-09-30",
+    "index_dtype": "datetime64[us]",
+    "dtypes": {
+      "market_excess_return": "float64",
+      "size_factor_return": "float64",
+      "value_factor_return": "float64",
+      "risk_free_rate": "float64",
+      "market_return": "float64"
+    },
+    "missing_by_column": {
+      "market_excess_return": 0,
+      "size_factor_return": 0,
+      "value_factor_return": 0,
+      "risk_free_rate": 0,
+      "market_return": 0
+    },
+    "missing_total": 0,
+    "duplicate_dates": 0,
+    "chronologically_sorted": true,
+    "minimum_return": -0.1744,
+    "maximum_return": 0.1567,
+    "missing_calendar_months": [],
+    "all_missing_rows": 0,
+    "flagged_observations": 0,
+    "long_only_returns_below_minus_one": 0,
+    "weekend_rows": 1158
+  },
+  "unit_checks": [
+    {
+      "raw_date": "19260701",
+      "date": "1926-07-01",
+      "column": "Mkt-RF",
+      "raw_percent": 0.09,
+      "processed_decimal": 0.0009
+    },
+    {
+      "raw_date": "19260701",
+      "date": "1926-07-01",
+      "column": "RF",
+      "raw_percent": 0.01,
+      "processed_decimal": 0.0001
+    },
+    {
+      "raw_date": "19740708",
+      "date": "1974-07-08",
+      "column": "Mkt-RF",
+      "raw_percent": -3.2,
+      "processed_decimal": -0.032
+    },
+    {
+      "raw_date": "19740708",
+      "date": "1974-07-08",
+      "column": "RF",
+      "raw_percent": 0.03,
+      "processed_decimal": 0.0003
+    },
+    {
+      "raw_date": "20260930",
+      "date": "2026-09-30",
+      "column": "Mkt-RF",
+      "raw_percent": -0.26,
+      "processed_decimal": -0.0026
+    },
+    {
+      "raw_date": "20260930",
+      "date": "2026-09-30",
+      "column": "RF",
+      "raw_percent": 0.01,
+      "processed_decimal": 0.0001
+    }
+  ],
+  "alignment": {
+    "full_history": {
+      "industry_rows": 26338,
+      "factor_rows": 26338,
+      "common_dates": 26338,
+      "industry_only_dates": [],
+      "factor_only_dates": []
+    },
+    "1990_2025": {
+      "industry_rows": 9067,
+      "factor_rows": 9067,
+      "common_dates": 9067,
+      "industry_only_dates": [],
+      "factor_only_dates": []
+    }
+  },
+  "sentinel_counts": {
+    "-99.99": 0,
+    "-999.0": 0
+  },
+  "all_cells_and_csv_roundtrip_validated": true,
+  "flags": []
+}

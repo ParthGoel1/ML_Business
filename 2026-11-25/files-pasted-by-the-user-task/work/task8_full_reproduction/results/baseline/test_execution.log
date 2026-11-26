@@ -1,0 +1,31 @@
+test_calendar_gaps_not_replaced_by_older_months (test_backtest.BacktestTests.test_calendar_gaps_not_replaced_by_older_months) ... ok
+test_compounding_not_summing (test_backtest.BacktestTests.test_compounding_not_summing) ... ok
+test_compounding_rejects_missing (test_backtest.BacktestTests.test_compounding_rejects_missing) ... ok
+test_incomplete_holding_period_excluded (test_backtest.BacktestTests.test_incomplete_holding_period_excluded) ... ok
+test_incomplete_lookback_excluded_and_logged (test_backtest.BacktestTests.test_incomplete_lookback_excluded_and_logged) ... ok
+test_initial_cost_charged_and_benchmark_uncharged (test_backtest.BacktestTests.test_initial_cost_charged_and_benchmark_uncharged) ... ok
+test_internal_calendar_gap_rejected (test_backtest.BacktestTests.test_internal_calendar_gap_rejected) ... ok
+test_max_drawdown_includes_initial_wealth (test_backtest.BacktestTests.test_max_drawdown_includes_initial_wealth) ... ok
+test_missing_selected_holding_fails_not_hindsight_substitution (test_backtest.BacktestTests.test_missing_selected_holding_fails_not_hindsight_substitution) ... ok
+test_momentum_uses_exact_six_months_through_decision (test_backtest.BacktestTests.test_momentum_uses_exact_six_months_through_decision) ... ok
+test_monthly_quarterly_and_weighted_asset_consistency (test_backtest.BacktestTests.test_monthly_quarterly_and_weighted_asset_consistency) ... ok
+test_quarterly_risk_free_is_compounded (test_backtest.BacktestTests.test_quarterly_risk_free_is_compounded) ... ok
+test_selection_has_no_lookahead (test_backtest.BacktestTests.test_selection_has_no_lookahead) ... ok
+test_sharpe_uses_excess_std_and_sortino_all_observations (test_backtest.BacktestTests.test_sharpe_uses_excess_std_and_sortino_all_observations) ... ok
+test_ties_are_alphabetical (test_backtest.BacktestTests.test_ties_are_alphabetical) ... ok
+test_top_five_selection (test_backtest.BacktestTests.test_top_five_selection) ... ok
+test_transaction_cost_multiplicative_once_per_quarter (test_backtest.BacktestTests.test_transaction_cost_multiplicative_once_per_quarter) ... ok
+test_turnover_from_drift_and_initial_cash (test_backtest.BacktestTests.test_turnover_from_drift_and_initial_cash) ... ok
+test_weights_sum_to_one_and_drift (test_backtest.BacktestTests.test_weights_sum_to_one_and_drift) ... ok
+test_ambiguous_table_rejected (test_preprocess_data.ParsingTests.test_ambiguous_table_rejected) ... ok
+test_both_sentinels_and_units (test_preprocess_data.ParsingTests.test_both_sentinels_and_units) ... ok
+test_dates_sorted_without_losing_rows (test_preprocess_data.ParsingTests.test_dates_sorted_without_losing_rows) ... ok
+test_duplicate_dates_rejected (test_preprocess_data.ParsingTests.test_duplicate_dates_rejected) ... ok
+test_invalid_dates_and_non_numeric_values_rejected (test_preprocess_data.ParsingTests.test_invalid_dates_and_non_numeric_values_rejected) ... ok
+test_metadata_lines_do_not_shift_selection (test_preprocess_data.ParsingTests.test_metadata_lines_do_not_shift_selection) ... ok
+test_weighting_and_frequency_are_selected_explicitly (test_preprocess_data.ParsingTests.test_weighting_and_frequency_are_selected_explicitly) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.219s
+
+OK

@@ -1,0 +1,6 @@
+{
+  "selected_utc": "2026-11-25T06:17:13.748184+00:00",
+  "risk_weight": 0.75,
+  "selection": "Mean net monthly Sharpe across C-F at 25 bps in validation; ties prefer smaller lambda",
+  "experiment_sha256": "3864606bb70ec14b3cddcdbd0edaad68686d4ede477098e5c6881fd1bf742af5"
+}

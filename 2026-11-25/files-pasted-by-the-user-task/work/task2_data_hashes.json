@@ -1,0 +1,12 @@
+{
+  "data/processed/industry_returns_daily.csv": "dd481e0f9cd65197221e379a2987497f3cbfc8ec970e429e3caff6cd0bbb8ad7",
+  "data/processed/industry_returns_monthly.csv": "4156b79d9830c63e41e5b1dd2e6ee286e52aa916c29c4098a9a34421c4f6cc4e",
+  "data/processed/market_factors_monthly.csv": "7a5971a6e24871e5c856773886f04cb931f861cc942fabb295970d3a414cba67",
+  "data/raw/49_Industry_Portfolios.csv": "633958bf36d25da6d95876bfc468536029db600c32c65b7a3e0f7fba59a04609",
+  "data/raw/download_manifest.json": "2dd587d8e2482d110a1fb04569eca0a7f43fa0706248b26ff7de7f9c23724e54",
+  "data/raw/F-F_Research_Data_Factors_CSV.zip": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618",
+  "data/raw/49_Industry_Portfolios_CSV.zip": "d1a3b0b9896e1e633ed2aa85e24ca144d7998f8ab2ff344e2379383ebeb7b836",
+  "data/raw/49_Industry_Portfolios_daily_CSV.zip": "b9d36d571e968d71f7b03207e7fed6398554f953719b8c1bf3ee3ad8d00e7520",
+  "data/raw/F-F_Research_Data_Factors.csv": "a3894d74d553cab812eabbe706bdbf443c97eb20b24b05e3e5f3ce47e46b90bb",
+  "data/raw/49_Industry_Portfolios_Daily.csv": "a17d6a29387651d009fe56057dbf241f2e676fef4f671de028c1e35b34d8b3a4"
+}

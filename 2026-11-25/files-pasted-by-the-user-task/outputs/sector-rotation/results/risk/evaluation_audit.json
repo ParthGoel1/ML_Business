@@ -1,0 +1,7 @@
+{
+  "evaluated_utc": "2026-11-25T06:08:46.294866+00:00",
+  "preferred": "xgb_A_d2_n100_lr0.03",
+  "rows_per_model": 2156,
+  "quarters": 44,
+  "merge_keys_match_opportunity": true
+}

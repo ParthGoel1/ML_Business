@@ -1,0 +1,8 @@
+model,kind,feature,value
+har_ridge_10,unstandardized_log_coefficient,intercept,-0.25146128781510413
+har_ridge_10,unstandardized_log_coefficient,volatility_21d,0.31266026595004304
+har_ridge_10,unstandardized_log_coefficient,volatility_63d,0.21138117053484842
+har_ridge_10,unstandardized_log_coefficient,volatility_252d,0.32210387614615915
+xgb_A_d2_n100_lr0.03,encoded_gain,numeric__volatility_21d,0.3064931631088257
+xgb_A_d2_n100_lr0.03,encoded_gain,numeric__volatility_63d,0.4238559603691101
+xgb_A_d2_n100_lr0.03,encoded_gain,numeric__volatility_252d,0.2696508765220642

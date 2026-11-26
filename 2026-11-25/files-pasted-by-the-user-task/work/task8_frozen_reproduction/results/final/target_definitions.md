@@ -1,0 +1,9 @@
+# Targets and information timing
+
+Opportunity: y=1 when product(1+industry returns over t+1:t+3) exceeds product(1+market returns over the same calendar months); ties are 0 and incomplete outcomes remain missing. LR estimates a conditional probability directly. It does not separately forecast market returns or absolute industry returns. Future market returns construct historical labels and evaluation outcomes only.
+
+Risk: sample standard deviation (ddof=1) of daily industry returns during the next three calendar months, multiplied by sqrt(252). The window uses actual required daily dates, not a fixed 63-future-day assumption. HAR logs predictors and target; XGBoost logs only target. Forecasts exponentiate log predictions without bias correction and need not equal a conditional arithmetic mean. Invalid or nonpositive log inputs fail explicitly.
+
+12–1 momentum in this implementation compounds 11 monthly returns from t−11 through t−1, excluding decision month t. Historical daily volatility uses sample SD times sqrt(252). Beta uses 252 aligned daily industry/market excess returns: covariance(industry−RF,market−RF)/variance(market−RF). SMB is a size spread (small minus big), HML a value spread (high minus low book-to-market); their three-month features sum monthly factor returns.
+
+Outcome-defined partitions: 1990–2009 train (11,613 monthly, 3,871 quarterly); 2010–2014 validation (2,842 monthly, 980 quarterly); 2015–2025 historical evaluation (6,370 monthly, 2,156 quarterly). Cross-boundary windows are purged, all 2026 outcomes excluded. Monthly fitting and quarterly selection use eligible flags. Training-only preprocessing precedes refitting on 14,455 monthly development rows. Final models remain frozen. Monthly labels overlap and industries share shocks; random row splitting would mix related past/future outcomes. The historical period was previously inspected and is not pristine.

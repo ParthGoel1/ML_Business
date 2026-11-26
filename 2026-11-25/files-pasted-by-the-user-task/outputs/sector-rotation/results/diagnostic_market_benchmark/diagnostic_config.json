@@ -1,0 +1,27 @@
+{
+  "status": "Exploratory: proposed after inspecting historical evaluation results, including the 2022 concentration",
+  "comparison": "Frozen LR opportunity strategy (B) minus uncharged broad market",
+  "evaluation": [
+    "2015-01",
+    "2025-12"
+  ],
+  "months": 132,
+  "quarters": 44,
+  "cost_bps": [
+    0,
+    25
+  ],
+  "seed": 42,
+  "replications": 10000,
+  "blocks": [
+    4,
+    2,
+    8
+  ],
+  "method": "Task 7 paired noncircular overlapping moving blocks; three months per quarter kept together",
+  "models_retrained": false,
+  "strategy_changed": false,
+  "input_sha256": {
+    "results/risk_aware/monthly_portfolio_returns.csv": "864a5585380cf014250b9009e141b0d486ed9e3e7a088882358c1b320a7e031e"
+  }
+}

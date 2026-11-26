@@ -1,0 +1,16 @@
+           strategy  cost_bps     cagr  annualized_volatility  sharpe_ratio  precision_at_5  average_quarterly_turnover
+           momentum         0 0.136210               0.212190      0.618492        0.459091                    0.678195
+           momentum        10 0.133131               0.212096      0.605785        0.459091                    0.678195
+           momentum        25 0.128523               0.211968      0.586668        0.459091                    0.678195
+logistic_regression         0 0.163525               0.188429      0.799216        0.481818                    0.578073
+logistic_regression        10 0.160837               0.188371      0.787010        0.481818                    0.578073
+logistic_regression        25 0.156813               0.188294      0.768644        0.481818                    0.578073
+            xgboost         0 0.123849               0.213475      0.565092        0.477273                    0.643415
+            xgboost        10 0.120959               0.213496      0.552894        0.477273                    0.643415
+            xgboost        25 0.116634               0.213540      0.534573        0.477273                    0.643415
+       equal_weight         0 0.115683               0.165696      0.631058             NaN                    0.053093
+       equal_weight        10 0.115446               0.165707      0.629737             NaN                    0.053093
+       equal_weight        25 0.115090               0.165725      0.627753             NaN                    0.053093
+             market         0 0.133152               0.155438      0.764115             NaN                         NaN
+             market        10 0.133152               0.155438      0.764115             NaN                         NaN
+             market        25 0.133152               0.155438      0.764115             NaN                         NaN

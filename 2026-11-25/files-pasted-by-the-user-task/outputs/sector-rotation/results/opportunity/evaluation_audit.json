@@ -1,0 +1,10 @@
+{
+  "evaluated_utc": "2026-11-25T05:53:41.256984+00:00",
+  "selection_was_locked": true,
+  "model_checksums_match": true,
+  "rows_per_model": 2156,
+  "quarters": 44,
+  "industry_predictions_per_quarter": 49,
+  "selected_per_quarter": 5,
+  "preferred_unchanged": "lr_B_C0.01"
+}

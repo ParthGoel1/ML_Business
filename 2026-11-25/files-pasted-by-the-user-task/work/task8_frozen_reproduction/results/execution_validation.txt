@@ -1,0 +1,35 @@
+$ python src/download_data.py
+Using existing archive: 49_Industry_Portfolios_CSV.zip
+Using existing archive: 49_Industry_Portfolios_daily_CSV.zip
+Using existing archive: F-F_Research_Data_Factors_CSV.zip
+All three original archives and their CSV files are available.
+
+$ python src/preprocess_data.py
+industry_returns_monthly: 1,203 rows x 49 data columns; 1926-07-31 to 2026-09-30; missing=2,868; flags=66
+industry_returns_daily: 26,338 rows x 49 data columns; 1926-07-01 to 2026-09-30; missing=67,250; flags=261
+market_factors_monthly: 1,203 rows x 5 data columns; 1926-07-31 to 2026-09-30; missing=0; flags=0
+Validation passed. Common monthly coverage: 1,203 months.
+
+$ python -m unittest discover -s tests -v
+test_ambiguous_table_rejected (test_preprocess_data.ParsingTests.test_ambiguous_table_rejected) ... ok
+test_both_sentinels_and_units (test_preprocess_data.ParsingTests.test_both_sentinels_and_units) ... ok
+test_dates_sorted_without_losing_rows (test_preprocess_data.ParsingTests.test_dates_sorted_without_losing_rows) ... ok
+test_duplicate_dates_rejected (test_preprocess_data.ParsingTests.test_duplicate_dates_rejected) ... ok
+test_invalid_dates_and_non_numeric_values_rejected (test_preprocess_data.ParsingTests.test_invalid_dates_and_non_numeric_values_rejected) ... ok
+test_metadata_lines_do_not_shift_selection (test_preprocess_data.ParsingTests.test_metadata_lines_do_not_shift_selection) ... ok
+test_weighting_and_frequency_are_selected_explicitly (test_preprocess_data.ParsingTests.test_weighting_and_frequency_are_selected_explicitly) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.129s
+
+OK
+
+$ python -m pip check
+No broken requirements found.
+WARNING: The directory '/Users/study/Library/Caches/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+
+PASS: Re-running acquisition and preprocessing preserved all raw and processed file hashes.
+
+PASS: All 20 notebook code cells executed; zero cell errors; three chart outputs.
+
+Notebook execution returned exit code 0. The sandbox emitted cache warnings and a kernel-shutdown psutil process-enumeration PermissionError after execution; saved cell outputs and plots are complete.

@@ -1,0 +1,68 @@
+{
+  "selected_before_evaluation_utc": "2026-11-25T06:59:36.728578+00:00",
+  "preferred": "xgb_A_d2_n100_lr0.03",
+  "selected": {
+    "har": "har_ridge_10",
+    "xgboost": "xgb_A_d2_n100_lr0.03"
+  },
+  "configurations": [
+    {
+      "id": "persistence_63d",
+      "family": "persistence",
+      "features": [
+        "volatility_63d"
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "persistence_252d",
+      "family": "persistence",
+      "features": [
+        "volatility_252d"
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "har_ridge_10",
+      "family": "har",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "alpha": 10.0
+      },
+      "ridge": true
+    },
+    {
+      "id": "xgb_A_d2_n100_lr0.03",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    }
+  ],
+  "experiment_sha256": "dd64b5b3acec8cd616f3c61fe8b1efa1a586a5e0a6acad1615585c14f68fd9ea"
+}

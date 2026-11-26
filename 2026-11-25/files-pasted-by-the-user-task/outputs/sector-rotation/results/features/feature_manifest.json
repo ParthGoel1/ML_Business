@@ -1,0 +1,168 @@
+{
+  "unique_raw_features": [
+    "momentum_1m",
+    "momentum_6m",
+    "momentum_12_1",
+    "volatility_21d",
+    "volatility_63d",
+    "volatility_252d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_momentum_3m",
+    "market_volatility_63d",
+    "market_breadth_3m",
+    "smb_3m",
+    "hml_3m",
+    "industry"
+  ],
+  "unique_raw_feature_count": 15,
+  "opportunity_features": [
+    "momentum_1m",
+    "momentum_6m",
+    "momentum_12_1",
+    "volatility_63d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_momentum_3m",
+    "market_volatility_63d",
+    "market_breadth_3m",
+    "smb_3m",
+    "hml_3m",
+    "industry"
+  ],
+  "risk_features": [
+    "volatility_21d",
+    "volatility_63d",
+    "volatility_252d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_volatility_63d",
+    "industry"
+  ],
+  "opportunity_feature_count": 13,
+  "risk_feature_count": 8,
+  "opportunity_ablation_groups": {
+    "A": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry"
+    ],
+    "B": [
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d"
+    ],
+    "C": [
+      "market_momentum_3m",
+      "market_volatility_63d",
+      "market_breadth_3m",
+      "smb_3m",
+      "hml_3m"
+    ]
+  },
+  "future_ablation_experiments": {
+    "A": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry"
+    ],
+    "B": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry",
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d"
+    ],
+    "C": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry",
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d",
+      "market_momentum_3m",
+      "market_volatility_63d",
+      "market_breadth_3m",
+      "smb_3m",
+      "hml_3m"
+    ]
+  },
+  "identifiers": [
+    "decision_date",
+    "industry"
+  ],
+  "categorical_features": [
+    "industry"
+  ],
+  "classification_target": "target_outperformance",
+  "regression_target": "target_volatility_3m",
+  "evaluation_metadata": [
+    "future_industry_return_3m",
+    "future_market_return_3m",
+    "future_excess_return_3m",
+    "breadth_eligible_industries",
+    "target_start_date",
+    "target_end_date",
+    "split",
+    "is_quarter_end",
+    "target_daily_expected_count",
+    "target_daily_valid_count",
+    "opportunity_target_status",
+    "risk_target_status",
+    "eligible_opportunity",
+    "eligible_risk",
+    "eligible_supervised",
+    "exclusion_reason"
+  ],
+  "prohibited_model_inputs": [
+    "decision_date",
+    "breadth_eligible_industries",
+    "future_industry_return_3m",
+    "future_market_return_3m",
+    "future_excess_return_3m",
+    "target_outperformance",
+    "target_volatility_3m",
+    "target_start_date",
+    "target_end_date",
+    "split",
+    "is_quarter_end",
+    "target_daily_expected_count",
+    "target_daily_valid_count",
+    "opportunity_target_status",
+    "risk_target_status",
+    "eligible_opportunity",
+    "eligible_risk",
+    "eligible_supervised",
+    "exclusion_reason"
+  ],
+  "partition_target_boundaries": {
+    "train": [
+      "1990-01-01",
+      "2009-12-31"
+    ],
+    "validation": [
+      "2010-01-01",
+      "2014-12-31"
+    ],
+    "historical_evaluation": [
+      "2015-01-01",
+      "2025-12-31"
+    ]
+  },
+  "eligibility_rule": "Filter eligible_opportunity or eligible_risk, then select the corresponding explicit feature list and target. eligible_supervised is their intersection.",
+  "industry_note": "industry is both an identifier and one categorical raw feature; no fitted encoder",
+  "dates": "1990-01-31 through 2025-12-31 decisions; outcomes stop at 2025-12-31",
+  "target_overlap": "Adjacent monthly targets overlap; same-date industries and adjacent months are not independent.",
+  "quarterly_view": "is_quarter_end; retain excluded rows with eligibility flags"
+}

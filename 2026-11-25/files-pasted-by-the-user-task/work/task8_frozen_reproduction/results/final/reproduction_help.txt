@@ -1,0 +1,19 @@
+usage: reproduce_project.py [-h] [--use-local-data] [--frozen-experiment |
+                            --full-rebuild] [--updated-data] [--run-tests]
+                            [--build-presentation] [--output-dir OUTPUT_DIR]
+
+Reproduce preserved experiments in a new isolated directory, never in place.
+
+options:
+  -h, --help            show this help message and exit
+  --use-local-data      Use preserved data vintage (default)
+  --frozen-experiment   Reevaluate frozen pipelines; no model fitting or
+                        selection (default)
+  --full-rebuild        Rebuild preprocessing/features and rerun only the
+                        original prescribed experiments
+  --updated-data        Explicitly acquire current vintage in isolated copy;
+                        requires --full-rebuild
+  --run-tests
+  --build-presentation
+  --output-dir OUTPUT_DIR
+                        New directory; must not exist

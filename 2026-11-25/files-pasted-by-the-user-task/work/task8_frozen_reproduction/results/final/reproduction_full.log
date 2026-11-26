@@ -1,0 +1,15 @@
+Completed src/preprocess_data.py
+Completed src/preprocess_data.py --daily-factors-only
+Completed src/backtest.py
+Completed src/evaluation.py
+Completed src/build_ml_dataset.py
+Completed src/train_opportunity_models.py --stage train
+Completed src/train_opportunity_models.py --stage evaluate
+Completed src/opportunity_backtest.py
+Completed src/train_risk_models.py --stage train
+Completed src/train_risk_models.py --stage evaluate
+Completed src/risk_aware_selection.py --stage validate
+Completed src/risk_aware_selection.py --stage evaluate
+Completed src/robustness_analysis.py
+Completed src/consolidate_project.py
+Verified isolated reproduction: /Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/work/task8_full_reproduction

@@ -1,0 +1,104 @@
+{
+  "mode": "full-rebuild",
+  "updated_data": false,
+  "isolated_directory": "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/work/task8_full_reproduction",
+  "steps": [
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/preprocess_data.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/preprocess_data.py",
+      "--daily-factors-only"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/backtest.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/evaluation.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/build_ml_dataset.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/train_opportunity_models.py",
+      "--stage",
+      "train"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/train_opportunity_models.py",
+      "--stage",
+      "evaluate"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/opportunity_backtest.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/train_risk_models.py",
+      "--stage",
+      "train"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/train_risk_models.py",
+      "--stage",
+      "evaluate"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/risk_aware_selection.py",
+      "--stage",
+      "validate"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/risk_aware_selection.py",
+      "--stage",
+      "evaluate"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/robustness_analysis.py"
+    ],
+    [
+      "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/bin/python",
+      "src/consolidate_project.py"
+    ]
+  ],
+  "comparisons": [
+    {
+      "path": "results/opportunity/evaluation_predictions.csv",
+      "rows": 4312,
+      "matches_preserved_vintage": true
+    },
+    {
+      "path": "results/risk/evaluation_predictions.csv",
+      "rows": 8624,
+      "matches_preserved_vintage": true
+    },
+    {
+      "path": "results/risk_aware/portfolio_performance.csv",
+      "rows": 24,
+      "matches_preserved_vintage": true
+    },
+    {
+      "path": "results/robustness/bootstrap_confidence_intervals.csv",
+      "rows": 120,
+      "matches_preserved_vintage": true
+    },
+    {
+      "path": "results/final/final_strategy_performance.csv",
+      "rows": 33,
+      "matches_preserved_vintage": true
+    }
+  ],
+  "tests_requested": true
+}

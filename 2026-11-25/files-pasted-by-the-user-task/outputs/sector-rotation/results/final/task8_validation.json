@@ -1,0 +1,39 @@
+{
+  "python": "3.14.3",
+  "tests": {
+    "total": 112,
+    "passed": 112,
+    "failed": 0,
+    "original": 105,
+    "added": 7
+  },
+  "dependency_check": "No broken requirements found",
+  "preservation": {
+    "files_checked": 252,
+    "changed_files": [],
+    "algorithm": "SHA-256"
+  },
+  "presentation": {
+    "main_slides": 11,
+    "appendix_slides": 39,
+    "main_seconds": 720,
+    "qa_minutes": 6,
+    "qa_questions": 60,
+    "pdf_pages": 50,
+    "notes_all_slides": true,
+    "visual_review": "All slide content inspected at full-slide resolution; dense feature table overlap corrected; changed slides re-rendered and rechecked."
+  },
+  "reproduction": {
+    "full_rebuild": "verified; current consolidation layer and 112 tests additionally rerun in full-rebuild copy",
+    "frozen_experiment": "verified with presentation generation and 112 tests",
+    "comparison_rtol": 1e-08,
+    "comparison_atol": 1e-10,
+    "updated_data_mode": "documented, not executed"
+  },
+  "remaining_human_actions": [
+    "Assign real speakers and rehearse",
+    "Confirm university data redistribution process",
+    "Confirm portal and filename requirements",
+    "Submit approved files; retain receipt"
+  ]
+}

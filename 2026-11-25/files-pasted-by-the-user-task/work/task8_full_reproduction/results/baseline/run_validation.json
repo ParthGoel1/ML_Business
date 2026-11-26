@@ -1,0 +1,22 @@
+{
+  "data_files_unchanged": {
+    "data/processed/industry_returns_daily.csv": true,
+    "data/processed/industry_returns_monthly.csv": true,
+    "data/processed/market_factors_monthly.csv": true,
+    "data/raw/49_Industry_Portfolios.csv": true,
+    "data/raw/download_manifest.json": true,
+    "data/raw/F-F_Research_Data_Factors_CSV.zip": true,
+    "data/raw/49_Industry_Portfolios_CSV.zip": true,
+    "data/raw/49_Industry_Portfolios_daily_CSV.zip": true,
+    "data/raw/F-F_Research_Data_Factors.csv": true,
+    "data/raw/49_Industry_Portfolios_Daily.csv": true
+  },
+  "unit_tests_passed": 26,
+  "baseline_tests": 19,
+  "notebook_executed_code_cells": 23,
+  "notebook_cell_errors": 0,
+  "notebook_exit_code": 0,
+  "figures": 8,
+  "visual_review": "All eight figures reviewed; titles, axes and legends visible.",
+  "runtime_note": "Notebook completed successfully. Sandbox psutil process-enumeration warning occurred during kernel shutdown only."
+}

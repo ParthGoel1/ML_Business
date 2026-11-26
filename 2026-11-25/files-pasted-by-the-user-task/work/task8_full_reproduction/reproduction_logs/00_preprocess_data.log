@@ -1,0 +1,6 @@
+industry_returns_monthly: 1,203 rows x 49 data columns; 1926-07-31 to 2026-09-30; missing=2,868; flags=66
+industry_returns_daily: 26,338 rows x 49 data columns; 1926-07-01 to 2026-09-30; missing=67,250; flags=261
+market_factors_monthly: 1,203 rows x 5 data columns; 1926-07-31 to 2026-09-30; missing=0; flags=0
+Validation passed. Common monthly coverage: 1,203 months.
+Daily factors: 26,338 rows x 5 values, 1926-07-01 through 2026-09-30
+Daily alignment: {'full_history': {'industry_rows': 26338, 'factor_rows': 26338, 'common_dates': 26338, 'industry_only_dates': [], 'factor_only_dates': []}, '1990_2025': {'industry_rows': 9067, 'factor_rows': 9067, 'common_dates': 9067, 'industry_only_dates': [], 'factor_only_dates': []}}

@@ -1,0 +1,23 @@
+[NbConvertApp] Converting notebook notebooks/03_feature_engineering.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[IPKernelApp] ERROR | Exception during subprocesses termination
+Traceback (most recent call last):
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/ipykernel/kernelbase.py", line 1645, in _at_shutdown
+    await self._progressively_terminate_all_children()
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/ipykernel/kernelbase.py", line 1623, in _progressively_terminate_all_children
+    if not self._process_children():
+           ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/ipykernel/kernelbase.py", line 1606, in _process_children
+    all_children = kernel_process.children(recursive=True)
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/psutil/__init__.py", line 978, in children
+    ppid_map = _ppid_map()
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/psutil/__init__.py", line 256, in _ppid_map
+    for pid in pids():
+               ~~~~^^
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/psutil/__init__.py", line 1485, in pids
+    ret = sorted(_psplatform.pids())
+                 ~~~~~~~~~~~~~~~~^^
+  File "/Users/study/Documents/Codex/2026-11-25/files-pasted-by-the-user-task/outputs/sector-rotation/.venv/lib/python3.14/site-packages/psutil/_psosx.py", line 320, in pids
+    ls = cext.pids()
+PermissionError: [Errno 1] Operation not permitted (originated from sysctl() malloc 1/3)
+[NbConvertApp] Writing 1670506 bytes to notebooks/03_feature_engineering.ipynb

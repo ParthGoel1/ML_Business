@@ -1,0 +1,55 @@
+{
+  "created_utc": "2026-11-25T07:10:33.502313+00:00",
+  "seed": 42,
+  "replications": 10000,
+  "primary_block_quarters": 4,
+  "sensitivity_blocks": [
+    2,
+    8
+  ],
+  "pairs": [
+    [
+      "B",
+      "A"
+    ],
+    [
+      "F",
+      "B"
+    ],
+    [
+      "F",
+      "D"
+    ],
+    [
+      "E",
+      "C"
+    ]
+  ],
+  "cost_bps": [
+    0,
+    10,
+    25,
+    50,
+    100
+  ],
+  "subperiods": [
+    [
+      "2015-01",
+      "2019-12"
+    ],
+    [
+      "2020-01",
+      "2021-12"
+    ],
+    [
+      "2022-01",
+      "2025-12"
+    ]
+  ],
+  "interpretation": "Conditional diagnostic and exploratory baselines; no selection or refitting",
+  "risk_weight": 0.75,
+  "frozen_model_sha256": {
+    "results/opportunity/models/logistic_regression.joblib": "225e6e6e09a69606d6db5f117d605d942a0e5efda1a5754c1b8102ce02826f1f",
+    "results/risk/models/xgb_A_d2_n100_lr0.03.joblib": "c0c55cf32b56dfadffa809619405ddb16a4bc361269be45b326ec6e31c948b7b"
+  }
+}

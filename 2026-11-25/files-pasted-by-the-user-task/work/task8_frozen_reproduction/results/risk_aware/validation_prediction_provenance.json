@@ -1,0 +1,38 @@
+{
+  "lr_fit": {
+    "rows": 11613,
+    "splits": [
+      "train"
+    ],
+    "last_target_date": "2009-12-31",
+    "first_decision_date": "1990-01-31",
+    "last_decision_date": "2009-09-30",
+    "feature_order": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry",
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d"
+    ],
+    "fit_data_sha256": "a60e5ea9ac442327b8d4a833371ec488030a3ff5a3c5687fddaefc82b0d83f11"
+  },
+  "risk_fit": {
+    "rows": 11613,
+    "splits": [
+      "train"
+    ],
+    "last_target_date": "2009-12-31",
+    "feature_order": [
+      "volatility_21d",
+      "volatility_63d",
+      "volatility_252d"
+    ],
+    "fit_data_sha256": "f0eb0e49a3381f8b968abd7ace6bae385e2996f271d5a5c96c3d5629f6cdb8ff"
+  },
+  "saved_validation_predictions_reproduced": true,
+  "no_hyperparameter_search": true,
+  "lr_pipeline_sha256": "d8009193e27bd5d0951320a4f1bfcfbef33f44cea655ff6cce4a48f0040e710b"
+}

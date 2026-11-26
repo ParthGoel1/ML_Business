@@ -1,0 +1,5 @@
+/Users/study/.matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /var/folders/jf/g102mrq10sgdzzqxg1z_47mc0000gr/T/matplotlib-ajbdytqv because there was an issue with the default path (/Users/study/.matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+Fontconfig error: No writable cache directories
+Matplotlib is building the font cache; this may take a moment.
+Consolidated 33 strategy/cost rows, 15 features and 49 official industries

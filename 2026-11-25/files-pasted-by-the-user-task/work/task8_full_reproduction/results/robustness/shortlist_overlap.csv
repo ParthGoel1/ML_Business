@@ -1,0 +1,10 @@
+decision_date,comparison,overlap,entered,left
+2014-12-31,B-A,"Guns, Hlth, Trans","LabEq, Ships","Clths, Rtail"
+2014-12-31,F-B,,"Beer, Food, Hshld, Meals, Rtail","Guns, Hlth, LabEq, Ships, Trans"
+2014-12-31,F-A,Rtail,"Beer, Food, Hshld, Meals","Clths, Guns, Hlth, Trans"
+2019-12-31,B-A,"Chips, Toys","ElcEq, Guns, LabEq","Autos, Gold, RlEst"
+2019-12-31,F-B,,"Beer, Food, Hshld, Meals, Util","Chips, ElcEq, Guns, LabEq, Toys"
+2019-12-31,F-A,,"Beer, Food, Hshld, Meals, Util","Autos, Chips, Gold, RlEst, Toys"
+2021-12-31,B-A,Coal,"Guns, Oil, Steel, Txtls","Autos, Chips, Hardw, Hshld"
+2021-12-31,F-B,,"Beer, Drugs, Food, Smoke, Soda","Coal, Guns, Oil, Steel, Txtls"
+2021-12-31,F-A,,"Beer, Drugs, Food, Smoke, Soda","Autos, Chips, Coal, Hardw, Hshld"

@@ -1,0 +1,408 @@
+{
+  "title": "ML-Driven Industry Rotation: Opportunity Prediction and Risk-Aware Prospect Selection",
+  "main_slides": 11,
+  "appendix_slides": 39,
+  "duration_seconds": 720,
+  "slides": [
+    {
+      "slide": 1,
+      "title": "Choosing 5 Investment Opportunities from 49 Industries",
+      "main": true,
+      "seconds": 45,
+      "source": "Task 8 business mandate; project_one_pager.md",
+      "notes": "Suggested time: 45 seconds.\n\nImagine a concentrated US equity fund with more opportunities than it can pursue. It can allocate to only five of 49 industries. That five-slot limit is our assumed business mandate, not a rule at a named firm. Every quarter the fund ranks prospects and initially invests twenty percent in each selected industry. Our question is whether machine learning improves that selection over traditional momentum, and whether forecasts of risk improve the decisions. This is a historical simulation, not live investment advice. We begin with the data behind those decisions.\n\nSource: Task 8 business mandate; project_one_pager.md"
+    },
+    {
+      "slide": 2,
+      "title": "36 Years of Historical Financial Evidence",
+      "main": true,
+      "seconds": 60,
+      "source": "dataset_summary.csv; Kenneth French Data Library",
+      "notes": "Suggested time: 60 seconds.\n\nWe use four public Kenneth French datasets: daily and monthly industry returns and daily and monthly market factors. Companies are value weighted within each research industry portfolio. Our five industry allocations are equal weighted at formation, which is a different weighting level. The research period is 1990 through 2025. One supervised row represents one industry at one decision date. We have 21,168 monthly rows and 7,056 quarterly rows, including excluded rows retained for audit. These are research portfolios, not directly tradable ETFs, and the preserved data are a revised September 2026 vintage. Next, what can a simple financial rule achieve?\n\nSource: dataset_summary.csv; Kenneth French Data Library"
+    },
+    {
+      "slide": 3,
+      "title": "What Can We Achieve Without Machine Learning?",
+      "main": true,
+      "seconds": 60,
+      "source": "results/baseline; results/risk_aware/portfolio_performance.csv",
+      "notes": "Suggested time: 60 seconds.\n\nMomentum means recent winners may continue doing well. At each quarter end we compound each industry\u2019s six monthly returns, rank all 49 and select five. We initially allocate twenty percent to each, then let their weights drift as prices change over the next three months. Momentum achieved 13.62 percent annual compound growth, versus 13.32 for the market. But annualized portfolio volatility was 21.22 percent versus 15.54, and its hit rate was 45.91 percent. That hit rate is the fraction of selected industries that beat the market. This gives us a meaningful, imperfect benchmark rather than an artificially weak comparison. We now build historical inputs for machine learning.\n\nSource: results/baseline; results/risk_aware/portfolio_performance.csv"
+    },
+    {
+      "slide": 4,
+      "title": "Transforming Financial History into ML Inputs",
+      "main": true,
+      "seconds": 75,
+      "source": "feature_dictionary.csv; target_definitions.md; Oil example in results/risk/worked_examples.csv",
+      "notes": "Suggested time: 75 seconds.\n\nOur fifteen raw features describe momentum, historical industry risk, market conditions and industry identity. The opportunity target is a binary label: did the industry\u2019s compounded next-quarter return exceed the market? The classifier directly predicts that probability. We do not separately forecast future market returns, and future returns never enter the decision inputs. The risk target is annualized daily volatility over the next three calendar months. Volatility measures the size of fluctuations, not the direction of returns. For example, our December 2019 Oil risk forecast was 18.48 percent, while later volatility was 82.24 percent. The historical inputs and subsequent outcome are deliberately separated. The next issue is how we avoid looking into the future.\n\nSource: feature_dictionary.csv; target_definitions.md; Oil example in results/risk/worked_examples.csv"
+    },
+    {
+      "slide": 5,
+      "title": "Learning from the Past Without Looking into the Future",
+      "main": true,
+      "seconds": 60,
+      "source": "results/features/split_summary.csv; model provenance records",
+      "notes": "Suggested time: 60 seconds.\n\nCandidate models fit monthly training observations with outcomes through 2009. We select configurations on twenty quarterly validation decisions from 2010 through 2014. Selected models are then refitted on combined development data and frozen for forty-four historical evaluation quarters. Target windows that cross a boundary are purged. Scalers and encoders fit only permitted development rows. Random splitting would mix overlapping outcomes and shared industry shocks across partitions. The evaluation period had already been inspected for baselines, so we call it historical evaluation rather than a pristine holdout. We use the same chronology for both modeling problems. Let us look at opportunity prediction first.\n\nSource: results/features/split_summary.csv; model provenance records"
+    },
+    {
+      "slide": 6,
+      "title": "Predicting Market Outperformance Is Difficult",
+      "main": true,
+      "seconds": 75,
+      "source": "results/opportunity/ablation_best_candidates.csv; classification_metrics.csv",
+      "notes": "Suggested time: 75 seconds.\n\nLogistic Regression adds weighted historical inputs and converts the total into an outperformance probability. XGBoost combines shallow decision trees and can model nonlinear interactions. We tested thirty-six prescribed candidates. Adding historical risk improved best validation Precision at five, but adding market context did not. Validation selected strongly regularized Logistic Regression with eight raw inputs and C equal to 0.01. Historically its hit rate was 48.18 percent against momentum\u2019s 45.91 percent, only five additional hits across 220 selections. Its pooled AUC was 0.4983, approximately chance. Within-quarter ranking was modestly better. These results are encouraging for the shortlist but do not establish reliable return prediction. Risk forecasting offers a different test.\n\nSource: results/opportunity/ablation_best_candidates.csv; classification_metrics.csv"
+    },
+    {
+      "slide": 7,
+      "title": "Investment Risk Is More Predictably Structured",
+      "main": true,
+      "seconds": 60,
+      "source": "results/risk/regression_metrics.csv; worked_examples.csv",
+      "notes": "Suggested time: 60 seconds.\n\nVolatility often clusters: a turbulent month is commonly followed by another turbulent month, even when return direction remains unpredictable. Recent historical volatility is therefore a strong baseline. The preferred XGBoost risk model uses only three historical volatility horizons. It reduced historical absolute forecast error from 6.788 to 5.862 percentage points, about 13.6 percent. HAR Ridge was slightly better historically, but XGBoost stays preferred because it won validation. The quarterly risk-ranking correlation was 0.8244, with persistence already close. All approaches severely underestimated the COVID shock. Useful relative-risk information is not the same as reliable crash prediction. We next connect these forecasts to decisions.\n\nSource: results/risk/regression_metrics.csv; worked_examples.csv"
+    },
+    {
+      "slide": 8,
+      "title": "From ML Predictions to Investment Selection",
+      "main": true,
+      "seconds": 75,
+      "source": "results/risk_aware/selected_risk_weight.json",
+      "notes": "Suggested time: 75 seconds.\n\nWe turn opportunity into a cross-industry percentile and reverse the volatility rank so lower risk is more attractive. The combined score is a weighted average of those two percentiles. Validation selected lambda equal to 0.75, the upper end of our tested grid. Risk therefore receives seventy-five percent of the ranking weight. The selection criterion was mean net monthly Sharpe across the four risk-aware strategies, using twenty validation quarters. The two-by-three design compares momentum or LR with no risk adjustment, historical risk or forecast risk. It isolates the incremental role of each component. This score is a ranking heuristic, not expected return, a Sharpe forecast or covariance optimization. A real shortlist makes the change more concrete.\n\nSource: results/risk_aware/selected_risk_weight.json"
+    },
+    {
+      "slide": 9,
+      "title": "How Does ML Change an Actual Investment Decision?",
+      "main": true,
+      "seconds": 90,
+      "source": "worked_shortlist_comparison.csv; logistic_feature_contributions.csv",
+      "notes": "Suggested time: 90 seconds.\n\nFor the December 2014 decision, momentum selected Transportation, Retail, Apparel, Defense and Healthcare. LR retained Transportation, Defense and Healthcare, but replaced Retail and Apparel with Shipbuilding and Railroad Equipment and Measuring and Control Equipment. We computed the actual transformed-feature contributions and intercept; they sum to the model logit. Ships and LabEq entered because their total fitted scores exceeded the cutoff, not because later returns were known. The appendix shows the numerical and categorical terms. With forecast risk, Retail returns alongside Food, Beer, Consumer Goods and Restaurants, Hotels and Motels. Retail\u2019s opportunity percentile was 0.4375 and risk attractiveness 0.9583, yielding a score of 0.8281. Subsequent returns are separate evidence: momentum earned 4.09 percent, LR 6.08 percent and the market 1.70 percent. We now ask whether these decisions helped over the full period.\n\nSource: worked_shortlist_comparison.csv; logistic_feature_contributions.csv"
+    },
+    {
+      "slide": 10,
+      "title": "Better Predictions Do Not Guarantee Better Investments",
+      "main": true,
+      "seconds": 90,
+      "source": "final_strategy_performance.csv; robustness_summary.csv (4-quarter blocks)",
+      "notes": "Suggested time: 90 seconds.\n\nLR produced the highest core historical growth, 16.35 percent, with 18.84 percent portfolio volatility and a Sharpe of 0.799. Sharpe measures average return above cash relative to fluctuations in that excess return. XGBoost opportunity was weaker. Adding forecast risk to LR reduced volatility to 12.86 percent and turnover to 47.44 percent, but CAGR fell to 10.20 percent and Sharpe to 0.671. Historical risk gave similar trade-offs. Costs reduce all active results and the market benchmark is uncharged. More importantly, the LR-minus-momentum CAGR advantage of 2.73 percentage points has a paired block-bootstrap interval from minus 7.67 to plus 11.12. It spans zero, and the advantage changes across subperiods. These are conditional historical findings, not statistically established superiority. Our conclusion follows from that distinction.\n\nSource: final_strategy_performance.csv; robustness_summary.csv (4-quarter blocks)"
+    },
+    {
+      "slide": 11,
+      "title": "Machine Learning Is Decision Support, Not a Crystal Ball",
+      "main": true,
+      "seconds": 30,
+      "source": "research_findings.md; limitations.md",
+      "notes": "Suggested time: 30 seconds.\n\nMachine learning supplies information, but the decision rule and business objective determine its value. Return discrimination was weak; risk forecasts were useful but missed shocks. Simpler models were competitive. Revised data, limited dependent decisions, repeated validation selection and illustrative costs limit what we can claim. This project does not establish a reliable market-beating strategy. Thank you; the appendix supports questions about methodology, actual decisions and reproducibility.\n\nSource: research_findings.md; limitations.md"
+    },
+    {
+      "slide": 12,
+      "title": "Appendix A \u00b7 Investment universe 1\u201313",
+      "main": false,
+      "seconds": 0,
+      "source": "Official Siccodes49.txt; industry_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: Official Siccodes49.txt; industry_dictionary.csv"
+    },
+    {
+      "slide": 13,
+      "title": "Appendix A \u00b7 Investment universe 14\u201326",
+      "main": false,
+      "seconds": 0,
+      "source": "Official Siccodes49.txt; industry_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: Official Siccodes49.txt; industry_dictionary.csv"
+    },
+    {
+      "slide": 14,
+      "title": "Appendix A \u00b7 Investment universe 27\u201339",
+      "main": false,
+      "seconds": 0,
+      "source": "Official Siccodes49.txt; industry_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: Official Siccodes49.txt; industry_dictionary.csv"
+    },
+    {
+      "slide": 15,
+      "title": "Appendix A \u00b7 Investment universe 40\u201349",
+      "main": false,
+      "seconds": 0,
+      "source": "Official Siccodes49.txt; industry_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: Official Siccodes49.txt; industry_dictionary.csv"
+    },
+    {
+      "slide": 16,
+      "title": "Appendix B \u00b7 Data methodology",
+      "main": false,
+      "seconds": 0,
+      "source": "data_sources.md; raw/download_manifest.json",
+      "notes": "Suggested time: 0 seconds.\n\nSeptember 2026 CRSP vintage, downloaded 25 Nov 2026\nFour public sources: daily/monthly industry returns and factors\nSource percentages \u2192 decimals; sentinels \u2192 missing\nNo imputation or clipping; extremes retained and flagged\nValue-weighted firms, equal-weighted industry allocations\nChecksums preserve source bytes; publication timing unverified\n\nSource: data_sources.md; raw/download_manifest.json"
+    },
+    {
+      "slide": 17,
+      "title": "Appendix B \u00b7 Verified dataset dimensions",
+      "main": false,
+      "seconds": 0,
+      "source": "dataset_summary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: dataset_summary.csv"
+    },
+    {
+      "slide": 18,
+      "title": "Appendix C \u00b7 Feature dictionary 1\u20135",
+      "main": false,
+      "seconds": 0,
+      "source": "feature_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: feature_dictionary.csv"
+    },
+    {
+      "slide": 19,
+      "title": "Appendix C \u00b7 Feature dictionary 6\u201310",
+      "main": false,
+      "seconds": 0,
+      "source": "feature_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: feature_dictionary.csv"
+    },
+    {
+      "slide": 20,
+      "title": "Appendix C \u00b7 Feature dictionary 11\u201315",
+      "main": false,
+      "seconds": 0,
+      "source": "feature_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: feature_dictionary.csv"
+    },
+    {
+      "slide": 21,
+      "title": "Appendix C \u00b7 Available versus selected inputs",
+      "main": false,
+      "seconds": 0,
+      "source": "feature_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\nO = opportunity; R = risk. Available: 13 / 8. Selected: 8 / 3. Industry is categorical.\n\nSource: feature_dictionary.csv"
+    },
+    {
+      "slide": 22,
+      "title": "Appendix C \u00b7 Available versus selected inputs",
+      "main": false,
+      "seconds": 0,
+      "source": "feature_dictionary.csv",
+      "notes": "Suggested time: 0 seconds.\n\nO = opportunity; R = risk. Available: 13 / 8. Selected: 8 / 3. Industry is categorical.\n\nSource: feature_dictionary.csv"
+    },
+    {
+      "slide": 23,
+      "title": "Appendix D \u00b7 Targets and boundary purging",
+      "main": false,
+      "seconds": 0,
+      "source": "target_definitions.md",
+      "notes": "Suggested time: 0 seconds.\n\nOutperformance: next three calendar-month industry return > market return\nRisk: future daily sample SD \u00d7 \u221a252 over the same months\nHAR/XGB predict log risk, then exponentiate without bias correction\nPurge windows crossing 2009/2010 or 2014/2015; exclude 2026 outcomes\nNo random split; monthly outcomes overlap\n\nSource: target_definitions.md"
+    },
+    {
+      "slide": 24,
+      "title": "Appendix E \u00b7 Logistic Regression",
+      "main": false,
+      "seconds": 0,
+      "source": "results/opportunity/experiment_config.json; selected_model_configs.json",
+      "notes": "Suggested time: 0 seconds.\n\nLogit = intercept + \u03a3 transformed input \u00d7 coefficient\nProbability = 1 / (1 + exp(\u2212logit))\nNumerical StandardScaler; industry OneHotEncoder\nL2 regularization, C=0.01, lbfgs, max_iter=5000\nC grid: .01, .1, 1, 10 for each of three feature groups\nShared context shifts fixed additive logits equally within a date\n\nSource: results/opportunity/experiment_config.json; selected_model_configs.json"
+    },
+    {
+      "slide": 25,
+      "title": "Appendix F \u00b7 XGBoost methodology",
+      "main": false,
+      "seconds": 0,
+      "source": "Task 4/5 experiment_config.json; Chen & Guestrin 2016",
+      "notes": "Suggested time: 0 seconds.\n\nShallow boosted trees capture nonlinear relationships\nGrid: depth 2/3, trees 100/200, rate .03/.05\nFixed: min_child_weight 10, subsample .8, colsample .8, \u03bb 5\nOpportunity winner: B, depth 3, 200 trees, .03\nRisk winner: volatility-only, depth 2, 100 trees, .03\nSeed 42; no evaluation-driven tuning\n\nSource: Task 4/5 experiment_config.json; Chen & Guestrin 2016"
+    },
+    {
+      "slide": 26,
+      "title": "Appendix G \u00b7 HAR-style risk forecasting",
+      "main": false,
+      "seconds": 0,
+      "source": "results/risk; Corsi 2009",
+      "notes": "Suggested time: 0 seconds.\n\nLog future volatility from log historical 21/63/252-day volatility\nOLS versus Ridge alpha .1 / 1 / 10; selected Ridge alpha 10\nRidge standardizes log predictors inside development fitting\nBaselines: recent 63-day and long-term 252-day persistence\nAdaptation of HAR-RV, not an exact replication\nExponentiation need not estimate conditional arithmetic mean\n\nSource: results/risk; Corsi 2009"
+    },
+    {
+      "slide": 27,
+      "title": "Appendix H \u00b7 Validation ablation winners",
+      "main": false,
+      "seconds": 0,
+      "source": "results/opportunity/ablation_best_candidates.csv",
+      "notes": "Suggested time: 0 seconds.\n\n\n\nSource: results/opportunity/ablation_best_candidates.csv"
+    },
+    {
+      "slide": 28,
+      "title": "Appendix I \u00b7 Historical classification metrics",
+      "main": false,
+      "seconds": 0,
+      "source": "results/opportunity/classification_metrics.csv; calibration_summary.csv",
+      "notes": "Suggested time: 0 seconds.\n\nProbabilities are imperfectly calibrated; no calibration or threshold tuning. Stronger realized wealth does not prove reliable discrimination.\n\nSource: results/opportunity/classification_metrics.csv; calibration_summary.csv"
+    },
+    {
+      "slide": 29,
+      "title": "Appendix I \u00b7 Hit rates and calibration",
+      "main": false,
+      "seconds": 0,
+      "source": "classification_metrics.csv; calibration_summary.csv",
+      "notes": "Suggested time: 0 seconds.\n\nLR confidence exceeds accuracy by 3.31 pp\nXGB by 3.74 pp\n\nMean probabilities 0.5055 / 0.5084\nActual positive fraction 0.4634\n\nBinary labels ignore payoff magnitudes\n\nSource: classification_metrics.csv; calibration_summary.csv"
+    },
+    {
+      "slide": 30,
+      "title": "Appendix I \u00b7 ROC curves",
+      "main": false,
+      "seconds": 0,
+      "source": "results/opportunity/evaluation_predictions.csv",
+      "notes": "Suggested time: 0 seconds.\n\nPooled AUC is near chance.\n\nWithin-quarter ranking and pooled discrimination answer different questions.\n\nSource: results/opportunity/evaluation_predictions.csv"
+    },
+    {
+      "slide": 31,
+      "title": "Appendix I \u00b7 Probability reliability",
+      "main": false,
+      "seconds": 0,
+      "source": "results/opportunity/calibration_bins.csv",
+      "notes": "Suggested time: 0 seconds.\n\nProbabilities are uncalibrated.\n\nNo recalibration was selected after observing evaluation results.\n\nSource: results/opportunity/calibration_bins.csv"
+    },
+    {
+      "slide": 32,
+      "title": "Appendix J \u00b7 Risk forecast metrics",
+      "main": false,
+      "seconds": 0,
+      "source": "results/risk/regression_metrics.csv",
+      "notes": "Suggested time: 0 seconds.\n\nVolatility errors in percentage points. Persistence already ranks risk strongly.\n\nSource: results/risk/regression_metrics.csv"
+    },
+    {
+      "slide": 33,
+      "title": "Appendix J \u00b7 Forecasts miss common shocks",
+      "main": false,
+      "seconds": 0,
+      "source": "results/risk/evaluation_predictions.csv; worked_examples.csv",
+      "notes": "Suggested time: 0 seconds.\n\nOil, decision Dec 2019\nForecast: 18.48%\nRealized: 82.24%\n\nEvery approach underestimated every industry in COVID Q1\nRelative ranking is not crash protection\n\nSource: results/risk/evaluation_predictions.csv; worked_examples.csv"
+    },
+    {
+      "slide": 34,
+      "title": "Appendix K \u00b7 Full strategy results",
+      "main": false,
+      "seconds": 0,
+      "source": "final_strategy_performance.csv",
+      "notes": "Suggested time: 0 seconds.\n\nCommon cash start; monthly-frequency risk metrics. Exploratory: 12\u20131 and risk-adjusted momentum.\n\nSource: final_strategy_performance.csv"
+    },
+    {
+      "slide": 35,
+      "title": "Appendix K \u00b7 Full strategy results",
+      "main": false,
+      "seconds": 0,
+      "source": "final_strategy_performance.csv",
+      "notes": "Suggested time: 0 seconds.\n\nCommon cash start; monthly-frequency risk metrics. Exploratory: 12\u20131 and risk-adjusted momentum.\n\nSource: final_strategy_performance.csv"
+    },
+    {
+      "slide": 36,
+      "title": "Appendix L \u00b7 Portfolio accounting",
+      "main": false,
+      "seconds": 0,
+      "source": "src/backtest.py; baseline_summary.md",
+      "notes": "Suggested time: 0 seconds.\n\nStart quarter: five holdings at 20% each\nHold three months; weights drift with returns\nOne-way turnover = half absolute changes in risky + cash weights\nInitial cash-to-invested turnover = 1\nFirst-month net = (1 \u2212 cost \u00d7 turnover)(1 + gross) \u2212 1\nMarket benchmark uncharged; costs illustrative\n\nSource: src/backtest.py; baseline_summary.md"
+    },
+    {
+      "slide": 37,
+      "title": "Appendix M \u00b7 Wealth",
+      "main": false,
+      "seconds": 0,
+      "source": "results/risk_aware/monthly_portfolio_returns.csv",
+      "notes": "Suggested time: 0 seconds.\n\nGross wealth from $100\n\nB has greater realized wealth\nF trades return for lower volatility\n\nNo future-performance guarantee\n\nSource: results/risk_aware/monthly_portfolio_returns.csv"
+    },
+    {
+      "slide": 38,
+      "title": "Appendix M \u00b7 Drawdowns",
+      "main": false,
+      "seconds": 0,
+      "source": "results/risk_aware/monthly_portfolio_returns.csv",
+      "notes": "Suggested time: 0 seconds.\n\nDrawdown measures loss from prior peak\nInitial wealth included\n\nMonthly observations can miss intramonth extremes\n\nSource: results/risk_aware/monthly_portfolio_returns.csv"
+    },
+    {
+      "slide": 39,
+      "title": "Appendix N \u00b7 Cost sensitivity",
+      "main": false,
+      "seconds": 0,
+      "source": "results/robustness/transaction_cost_sensitivity.csv",
+      "notes": "Suggested time: 0 seconds.\n\nFixed rates: 0, 10, 25, 50, 100 bps\n\nAt 100 bps CAGR:\nA 10.57%\nB 13.68%\nF 8.12%\n\nNo retrospective strategy selection\n\nSource: results/robustness/transaction_cost_sensitivity.csv"
+    },
+    {
+      "slide": 40,
+      "title": "Appendix O \u00b7 Subperiods and stress",
+      "main": false,
+      "seconds": 0,
+      "source": "subperiod_performance.csv; risk_aware/stress_period_results.csv",
+      "notes": "Suggested time: 0 seconds.\n\nLR leads in 2015\u20132019 and 2022\u20132025\nMomentum leads in 2020\u20132021\n\nCOVID Q1: B \u221221.82%, F \u221217.87%\n2022: B +16.42%, F +3.27%\n\nDescriptive, unstable short windows\n\nSource: subperiod_performance.csv; risk_aware/stress_period_results.csv"
+    },
+    {
+      "slide": 41,
+      "title": "Appendix P \u00b7 Paired block bootstrap",
+      "main": false,
+      "seconds": 0,
+      "source": "results/robustness/bootstrap_confidence_intervals.csv",
+      "notes": "Suggested time: 0 seconds.\n\n10,000 replications; seed 42\nPrimary 4 quarters; sensitivity 2/8\nThree months stay inside each quarter\nSame blocks for strategies, RF and hit counts\n\nConditional intervals exclude much selection uncertainty\n\nSource: results/robustness/bootstrap_confidence_intervals.csv"
+    },
+    {
+      "slide": 42,
+      "title": "Appendix Q \u00b7 Actual LR score contributions",
+      "main": false,
+      "seconds": 0,
+      "source": "results/robustness/logistic_feature_contributions.csv",
+      "notes": "Suggested time: 0 seconds.\n\nShips versus Retail, Dec 2014\n\nNumerical terms shown\nFull CSV includes intercept and industry terms\n\nAll sums reconcile to decision_function\nAssociations, not causes\n\nSource: results/robustness/logistic_feature_contributions.csv"
+    },
+    {
+      "slide": 43,
+      "title": "Appendix Q \u00b7 The actual selection cutoff",
+      "main": false,
+      "seconds": 0,
+      "source": "results/robustness/logistic_cutoff_examples.csv",
+      "notes": "Suggested time: 0 seconds.\n\nRank 5 enters; rank 6 does not. The small probability gap is not evidence of a large expected-return difference.\n\nSource: results/robustness/logistic_cutoff_examples.csv"
+    },
+    {
+      "slide": 44,
+      "title": "Appendix Q \u00b7 Cutoff logit decomposition",
+      "main": false,
+      "seconds": 0,
+      "source": "results/robustness/logistic_cutoff_contributions.csv",
+      "notes": "Suggested time: 0 seconds.\n\nIntercept + standardized numeric terms + active industry category = logit. Sigmoid(logit) = probability.\n\nSource: results/robustness/logistic_cutoff_contributions.csv"
+    },
+    {
+      "slide": 45,
+      "title": "Appendix R \u00b7 Decision 2019-12-31",
+      "main": false,
+      "seconds": 0,
+      "source": "worked_shortlist_comparison.csv",
+      "notes": "Suggested time: 0 seconds.\n\nSubsequent gross returns: A -23.45%, market -20.20%, B -21.82%, F -17.87%.\n\nSource: worked_shortlist_comparison.csv"
+    },
+    {
+      "slide": 46,
+      "title": "Appendix R \u00b7 Decision 2021-12-31",
+      "main": false,
+      "seconds": 0,
+      "source": "worked_shortlist_comparison.csv",
+      "notes": "Suggested time: 0 seconds.\n\nSubsequent gross returns: A 8.48%, market -5.48%, B 26.48%, F 0.34%.\n\nSource: worked_shortlist_comparison.csv"
+    },
+    {
+      "slide": 47,
+      "title": "Appendix S \u00b7 AI value in financial markets",
+      "main": false,
+      "seconds": 0,
+      "source": "IMF GFSR October 2024, Chapter 3; no proprietary profitability claim",
+      "notes": "Suggested time: 0 seconds.\n\nOpportunity prediction: uncertain rankings in this study\nInformation processing: analyze complex unstructured evidence\nRisk forecasting: support monitoring and scenario assessment\nPortfolio construction: translate information into constraints\nExecution: automate trading processes\nMarket making and liquidity: estimation and monitoring\n\nEconomic usefulness need not require absolute return prediction.\n\nSource: IMF GFSR October 2024, Chapter 3; no proprietary profitability claim"
+    },
+    {
+      "slide": 48,
+      "title": "Appendix T \u00b7 Limitations",
+      "main": false,
+      "seconds": 0,
+      "source": "limitations.md",
+      "notes": "Suggested time: 0 seconds.\n\nAssumed mandate; research portfolios; revised data\nUnverified publication timing; overlapping/dependent observations\n20 validation and 44 evaluation quarters; repeated selection\nWeak classification; shock underprediction; fixed models\nRanks discard magnitudes; no covariance risk\nIllustrative costs; conditional bootstrap intervals\n\nSource: limitations.md"
+    },
+    {
+      "slide": 49,
+      "title": "Appendix T \u00b7 Future research, not implemented",
+      "main": false,
+      "seconds": 0,
+      "source": "project_summary.md: future research",
+      "notes": "Suggested time: 0 seconds.\n\nExpected-excess-return regression\nPoint-in-time fundamentals and macro interactions\nWalk-forward retraining\nCovariance-aware and cost-aware allocation\nTradable ETF implementation\n\nThese are proposed extensions, not completed experiments.\n\nSource: project_summary.md: future research"
+    },
+    {
+      "slide": 50,
+      "title": "Appendix U \u00b7 Sources and reproducibility",
+      "main": false,
+      "seconds": 0,
+      "source": "data_sources.md; verified_references.csv; README; SUBMISSION_CHECKLIST.md",
+      "notes": "Suggested time: 0 seconds.\n\nKenneth French Data Library and official industry definitions\nFama\u2013French; Jegadeesh\u2013Titman; Corsi; Chen\u2013Guestrin; K\u00fcnsch\nIMF October 2024 GFSR Chapter 3\n\npython reproduce_project.py --use-local-data --frozen-experiment --run-tests\nPreserved local vintage; isolated outputs; no overwrite by default\n\nSource: data_sources.md; verified_references.csv; README; SUBMISSION_CHECKLIST.md"
+    }
+  ]
+}

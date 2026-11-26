@@ -1,0 +1,12 @@
+{
+  "max_monthly_quarterly_error": 1.626497547757566e-12,
+  "weight_sums_passed": true,
+  "first_2015_selection": [
+    "Trans",
+    "Rtail",
+    "Clths",
+    "Guns",
+    "Hlth"
+  ],
+  "reference_checks_passed": true
+}

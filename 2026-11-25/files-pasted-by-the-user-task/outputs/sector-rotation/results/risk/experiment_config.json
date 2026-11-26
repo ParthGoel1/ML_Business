@@ -1,0 +1,599 @@
+{
+  "recorded_before_training_utc": "2026-11-25T06:08:00.845158+00:00",
+  "candidates": [
+    {
+      "id": "persistence_63d",
+      "family": "persistence",
+      "features": [
+        "volatility_63d"
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "persistence_252d",
+      "family": "persistence",
+      "features": [
+        "volatility_252d"
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "har_ols",
+      "family": "har",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {},
+      "ridge": false
+    },
+    {
+      "id": "har_ridge_0.1",
+      "family": "har",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "alpha": 0.1
+      },
+      "ridge": true
+    },
+    {
+      "id": "har_ridge_1",
+      "family": "har",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "alpha": 1.0
+      },
+      "ridge": true
+    },
+    {
+      "id": "har_ridge_10",
+      "family": "har",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "alpha": 10.0
+      },
+      "ridge": true
+    },
+    {
+      "id": "xgb_A_d2_n100_lr0.03",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d2_n100_lr0.05",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d2_n200_lr0.03",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d2_n200_lr0.05",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d3_n100_lr0.03",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d3_n100_lr0.05",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d3_n200_lr0.03",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_A_d3_n200_lr0.05",
+      "family": "xgboost",
+      "group": "A",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d2_n100_lr0.03",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d2_n100_lr0.05",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d2_n200_lr0.03",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d2_n200_lr0.05",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d3_n100_lr0.03",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d3_n100_lr0.05",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d3_n200_lr0.03",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    },
+    {
+      "id": "xgb_B_d3_n200_lr0.05",
+      "family": "xgboost",
+      "group": "B",
+      "features": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d",
+        "market_volatility_63d",
+        "industry"
+      ],
+      "parameters": {
+        "objective": "reg:squarederror",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "verbosity": 0
+      }
+    }
+  ],
+  "seed": 42,
+  "selection": "Lowest validation original-scale MAE, then RMSE, then identifier",
+  "versions": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "joblib": "1.6.0",
+    "scipy": "1.18.1"
+  },
+  "input_sha256": {
+    "data/processed/industry_ml_panel.csv": "57bded98aa2050ff68b54f50a280701a1a5851df2e6cacc4e6d7082bd928bd81",
+    "data/processed/industry_ml_quarterly.csv": "6d53bcde0f586faad0ad55f976015c0a90de938794039d4c3851c3dcbd908a5c",
+    "results/features/feature_manifest.json": "e7228805f80f3c1c98954b75f7d9bbc9dba498894dbe37e6703573e150855a91"
+  },
+  "examples": [
+    [
+      "2014-12-31",
+      "Banks"
+    ],
+    [
+      "2019-12-31",
+      "Oil"
+    ],
+    [
+      "2021-12-31",
+      "Softw"
+    ]
+  ],
+  "representative_industries": [
+    "Banks",
+    "Oil",
+    "Softw"
+  ],
+  "stress_periods": [
+    "2020Q1",
+    "2022Q1-2022Q4",
+    "remaining"
+  ],
+  "log_policy": "Fail on nonpositive or nonfinite values; no clipping, imputation or retransformation bias correction"
+}

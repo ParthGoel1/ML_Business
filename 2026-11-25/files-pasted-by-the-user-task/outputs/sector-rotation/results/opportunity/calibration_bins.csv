@@ -1,0 +1,17 @@
+partition,model_id,bin,bin_lower,bin_upper,count,mean_probability,actual_fraction_positive
+validation,logistic_regression,4,0.4,0.5,297,0.4830049484157027,0.4983164983164983
+validation,logistic_regression,5,0.5,0.6,664,0.5272025323111336,0.5286144578313253
+validation,logistic_regression,6,0.6,0.7,19,0.6211701765220121,0.3684210526315789
+validation,xgboost,3,0.3,0.4,8,0.37644872069358826,0.5
+validation,xgboost,4,0.4,0.5,316,0.47826580882449693,0.5348101265822784
+validation,xgboost,5,0.5,0.6,593,0.5360420535225893,0.5042158516020236
+validation,xgboost,6,0.6,0.7,63,0.6221847193581718,0.5396825396825397
+historical_evaluation,logistic_regression,3,0.3,0.4,2,0.3897275362117725,0.0
+historical_evaluation,logistic_regression,4,0.4,0.5,979,0.47500325798670023,0.46578140960163433
+historical_evaluation,logistic_regression,5,0.5,0.6,1139,0.527720686000885,0.4635645302897278
+historical_evaluation,logistic_regression,6,0.6,0.7,34,0.6304203834202928,0.4117647058823529
+historical_evaluation,logistic_regression,7,0.7,0.8,2,0.7807402532865659,0.5
+historical_evaluation,xgboost,3,0.3,0.4,10,0.3871647775173187,0.3
+historical_evaluation,xgboost,4,0.4,0.5,1005,0.47593308900719256,0.46865671641791046
+historical_evaluation,xgboost,5,0.5,0.6,1060,0.5314562690145564,0.45943396226415095
+historical_evaluation,xgboost,6,0.6,0.7,81,0.6242808552435887,0.4691358024691358

@@ -1,0 +1,14 @@
+Matplotlib is building the font cache; this may take a moment.
+Panel dimensions: (21168, 34) (7056, 34)
+frequency                 split  rows  eligible_supervised
+  monthly                 train 11613                11613
+  monthly       purged_boundary   196                    0
+  monthly            validation  2842                 2842
+  monthly historical_evaluation  6370                 6370
+  monthly excluded_after_cutoff   147                    0
+quarterly                 train  3871                 3871
+quarterly            validation   980                  980
+quarterly historical_evaluation  2156                 2156
+quarterly excluded_after_cutoff    49                    0
+Correlation flags: [{'feature_a': 'volatility_21d', 'feature_b': 'volatility_63d', 'correlation': 0.8994450772024819}, {'feature_a': 'volatility_63d', 'feature_b': 'volatility_252d', 'correlation': 0.8554354880029709}]
+Baseline comparison: {'quarters': 44, 'universe_observations': 2156, 'industry_count': 49, 'unconditional_outperformance_rate': 0.46335807050092764, 'uniform_random_expected_hits_at_5': 2.316790352504638, 'momentum_precision_at_5': 0.4590909090909091, 'momentum_selected_count': 220, 'momentum_minus_unconditional': -0.0042671614100185384, 'target_definitions_reconciled': True, 'interpretation': 'Descriptive comparison, not a significance test. Uniform random selection has this expected hit rate; it is not the primary investment benchmark.'}

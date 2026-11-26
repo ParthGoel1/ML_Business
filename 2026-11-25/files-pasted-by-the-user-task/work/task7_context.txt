@@ -1,0 +1,1646 @@
+# Sector rotation: financial data, baselines and opportunity prediction
+
+Course project: Machine Learning–Driven Sector Rotation and Risk-Aware Portfolio Construction.
+The eventual objective is to select K = 5 of 49 US industries quarterly.
+Task 1 covers environment setup, acquisition, inspection, cleaning, validation and descriptive exploration.
+Task 2 adds fixed momentum and equal-weight financial baselines, portfolio accounting and backtesting.
+Task 3 adds daily factors, the specified financial features, future targets and outcome-based partitions.
+Task 4 trains and validates opportunity classifiers, freezes the selected models, and compares their top-five portfolios.
+Kenneth French industry portfolios are **research portfolios, not directly tradable ETFs**.
+
+## Project structure
+
+```text
+sector-rotation/
+├── .venv/                           # local environment; recreate after moving the project
+├── data/
+│   ├── raw/                         # four original ZIPs, original CSVs, checksum manifest
+│   └── processed/                   # four cleaned financial datasets and two learning panels
+├── notebooks/
+│   ├── 01_data_exploration.ipynb
+│   ├── 02_momentum_baseline.ipynb
+│   ├── 03_feature_engineering.ipynb
+│   └── 04_opportunity_modeling.ipynb
+├── src/
+│   ├── download_data.py
+│   ├── preprocess_data.py
+│   ├── baseline_strategies.py
+│   ├── backtest.py
+│   ├── evaluation.py
+│   ├── feature_engineering.py
+│   ├── target_engineering.py
+│   ├── build_ml_dataset.py
+│   ├── train_opportunity_models.py
+│   └── opportunity_backtest.py
+├── tests/
+│   ├── test_preprocess_data.py
+│   ├── test_backtest.py
+│   ├── test_feature_engineering.py
+│   ├── test_target_engineering.py
+│   └── test_opportunity_models.py
+├── results/                         # Task 1 inspection, validation, flags, statistics and plots
+│   ├── baseline/                    # Task 2 returns, weights, metrics, selections, logs and eight plots
+│   ├── features/                    # Task 3 manifests, audits, summaries, logs and training-only charts
+│   └── opportunity/                 # Task 4 grids, frozen pipelines, predictions, metrics and nine plots
+├── requirements.txt                 # required direct dependencies
+├── requirements-lock.txt            # exact versions installed for this run
+├── .gitignore
+└── README.md
+```
+
+## Environment and reproduction
+
+Run the following from the `sector-rotation` directory. Python 3.14.3 on macOS arm64 was used
+for the delivered run. Python 3.12+ is a practical starting point on other systems, subject to
+the package versions supported there. Keep an existing compatible `.venv` if one is already present.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/download_data.py
+python src/preprocess_data.py
+python -m unittest discover -s tests -v
+python -m pip check
+python -m ipykernel install --prefix .venv --name sector-rotation --display-name "Python (sector-rotation)"
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/01_data_exploration.ipynb
+jupyter lab notebooks/01_data_exploration.ipynb
+```
+
+For the exact installed versions, replace the install command with
+`python -m pip install -r requirements-lock.txt`. This lock is a snapshot from the tested platform;
+wheel availability can differ by Python version and operating system. Virtual environments and
+their kernel specifications contain local paths, so recreate them if moving the project.
+
+Dependencies are pandas, numpy, matplotlib, seaborn, requests, jupyterlab, scikit-learn and xgboost.
+`nbconvert` and `ipykernel` are explicitly included for reproducible notebook execution.
+Scikit-learn and XGBoost are used in Task 4; Tasks 1–3 do not fit predictive models.
+
+## Sources and acquisition
+
+All files come from the [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html):
+
+| Dataset | Original download |
+|---|---|
+| Monthly industry portfolios | [49_Industry_Portfolios_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_CSV.zip) |
+| Daily industry portfolios | [49_Industry_Portfolios_daily_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_daily_CSV.zip) |
+| Monthly research factors | [F-F_Research_Data_Factors_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip) |
+| Daily research factors (Task 3) | [F-F_Research_Data_Factors_daily_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip) |
+
+The downloader checks HTTP responses, uses bounded retries/timeouts, verifies ZIP integrity,
+and retains archives plus CSV bytes unchanged. Existing archives are reused without network requests;
+missing CSVs can be recovered from those archives. It refuses to overwrite a different existing raw CSV.
+`data/raw/download_manifest.json` records URLs, sizes, SHA-256 checksums and first-recorded UTC times.
+On failure it reports the dataset and reason and never creates substitute data.
+
+For an intentional new vintage, preserve the entire old `data/raw/` directory elsewhere, create an
+empty `data/raw/`, and rerun both scripts. Do not mix archives and CSVs from different vintages.
+The delivered raw files identify the **202609 CRSP database**, acquired on 25 November 2026.
+
+## Raw inspection and preprocessing
+
+The executed notebook displays actual raw excerpts, detected headers, table boundaries, date formats,
+all industry abbreviations and source metadata. `results/raw_inspection.json` provides the same
+table inventory in machine-readable form.
+
+The monthly industry source has eight tables: monthly and annual value/equal-weighted returns,
+monthly firm counts and average firm size, plus two annual book-to-market summaries. The daily
+source has value/equal-weighted returns. The factor source has monthly and annual tables.
+
+Selection uses table titles, column headers and date-token lengths, not fixed row numbers.
+Only value-weighted monthly/daily industry returns and monthly factors are processed.
+Malformed rows, invalid dates, duplicate dates, unexpected columns and infinite numbers fail loudly.
+Values in the source return tables are percentages. Documented sentinels `-99.99` and `-999` become
+NaN **before dividing by 100**. No missing values are imputed and no unusual returns are clipped.
+
+Monthly `YYYYMM` dates become calendar month-end `YYYY-MM-DD`; daily `YYYYMMDD` dates retain
+their exact source dates. All observations are sorted chronologically. Month-end is a period label,
+not a publication or information-availability timestamp. The full history remains in the CSVs.
+
+## Processed datasets
+
+Every CSV has a leading `date` column. The dimensions below exclude that column.
+All data columns load as floating-point decimal returns. CSV missing values are blank fields,
+which `pandas.read_csv` recognizes as NaN.
+
+| File in `data/processed/` | Rows × data columns | Coverage |
+|---|---:|---|
+| `industry_returns_monthly.csv` | 1,203 × 49 | 1926-07-31 through 2026-09-30 |
+| `industry_returns_daily.csv` | 26,338 × 49 | 1926-07-01 through 2026-09-30 |
+| `market_factors_monthly.csv` | 1,203 × 5 | 1926-07-31 through 2026-09-30 |
+
+Industry columns preserve the source abbreviations with whitespace stripped.
+Factor columns are mapped as follows:
+
+| Raw variable | Output column | Meaning |
+|---|---|---|
+| Mkt-RF | `market_excess_return` | Market return minus risk-free rate |
+| SMB | `size_factor_return` | Small-minus-big return spread |
+| HML | `value_factor_return` | High-minus-low book-to-market return spread |
+| RF | `risk_free_rate` | One-month Treasury bill return |
+| Derived | `market_return` | `market_excess_return + risk_free_rate` |
+
+For July 1926, Agric is `0.0236`, market excess return is `0.0289`, the risk-free rate is `0.0022`,
+and total market return is `0.0311`. On 1 July 1926, daily Agric is `0.0056`.
+
+## Validation and findings
+
+`results/validation_report.json` reports dimensions, date coverage, dtypes, missing values by column,
+duplicates, extrema, sentinel counts, shared monthly dates and raw-to-clean sample comparisons.
+The script compares **every selected raw cell** with its processed equivalent and checks CSV round trips.
+The three `*_column_statistics.csv` reports contain per-column counts, missingness and return statistics.
+
+- Both industry datasets have the same 49 columns. All three date indexes are unique and sorted.
+- Monthly industry returns and factors share all 1,203 dates; neither monthly series has missing months.
+- Monthly industries retain 2,868 missing cells. Daily industries retain 67,250. Factors have none.
+  All observed sentinels in the selected tables are `-99.99`; support for `-999` is also implemented.
+- Monthly industry returns range from −62.08% to +300%; daily returns range from −53.62% to +150%.
+  There are no industry total returns below −100%, no infinities and no entirely missing rows.
+- `results/suspicious_observations.csv` lists 66 monthly and 261 daily review flags. Thresholds are
+  absolute returns above 50% monthly or 20% daily. These are investigation heuristics, not deletion
+  criteria. For example, Paper's August 1932 return of +300% is retained exactly as supplied.
+- There are 1,158 weekend daily rows. They are preserved as source observations; an independent
+  historical exchange-calendar audit is outside this ingestion task.
+- The heatmap uses 432 months from January 1990 through December 2025 with no missing industry cells.
+  Its temporary sample does not restrict any saved historical dataset.
+
+The notebook contains three charts: full-history market monthly returns, representative industry
+monthly returns, and the 1990–2025 industry correlation heatmap. PNG copies are saved in `results/`.
+It also reports the weighting distinction: value weighting gives larger firms more influence;
+equal weighting gives smaller firms greater relative influence than value weighting.
+
+## Limitations, provenance and usage
+
+The library can revise historical observations. Its January 2025 release changed from CRSP FIZ
+to CIZ; see the [library's methodology notice](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html).
+The risk-free series changes source in June 2024; see the [factor documentation](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_factors.html).
+Industry classifications and constituent availability vary historically; see the [industry construction details](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_49_ind_port.html).
+Early missing industries mean full-history statistics use unequal observation counts.
+The downloaded data are a revised historical snapshot, not point-in-time availability data.
+Rounded source daily and monthly series need not compound to identical values.
+
+The source carries copyright notices naming Eugene F. Fama and Kenneth R. French. No explicit
+dataset reuse or redistribution license was identified in the reviewed library and methodology pages.
+Public accessibility is not treated as a grant of unrestricted redistribution rights. Preserve attribution
+and consult the source before public redistribution or commercial reuse. This project does not
+relicense the data. `.gitignore` excludes local raw and processed data from version control by default.
+
+Extreme returns are flagged but have not been independently adjudicated. Beyond those review items,
+no data ingestion or notebook cell execution blockers remain. Task 1 did not include backtests.
+Task 2 below adds financial baselines and reporting periods; neither task includes ML models,
+supervised prediction labels, portfolio optimization, macroeconomic integration or dashboards.
+
+## Task 2: fixed financial baselines
+
+The default configuration uses 49 value-weighted industry portfolios, K=5, six-month compounded
+momentum and quarterly rebalancing. At a December decision date, July–December returns determine
+the next January–March holdings. Equal weights are assigned at quarter starts and drift thereafter.
+The other baselines are equal weights across all 49 industries at quarterly starts and the supplied
+total market return. The study preserves all 432 months from January 1990 through December 2025.
+Earlier data supply lookbacks. Development (1990–2009), validation (2010–2014) and historical
+evaluation (2015–2025) are reporting partitions; no parameters are optimized on evaluation results.
+
+With the Task 1 environment active, run from the project root:
+
+```bash
+python src/backtest.py
+python src/evaluation.py
+python -m unittest discover -s tests -v > results/baseline/test_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/02_momentum_baseline.ipynb
+jupyter lab notebooks/02_momentum_baseline.ipynb
+```
+
+The delivered execution log includes 19 new baseline tests and seven existing preprocessing tests.
+All passed. The executed notebook includes direct checks against the source CSVs. `evaluation.py`
+uses a noninteractive Matplotlib backend, so it also renders figures without a graphical desktop.
+In a restricted runtime, writable `MPLCONFIGDIR`, `XDG_CACHE_HOME`, `IPYTHONDIR` and
+`JUPYTER_RUNTIME_DIR` may be supplied as environment variables; these only relocate runtime caches.
+
+Run `python src/backtest.py --help` for configurable start/end dates, K, lookback, illustrative
+cost rates and output directory. For an intentionally different configuration, use a separate
+`--output-dir` and pass the same directory to `evaluation.py`. The required delivered notebook
+and independent reference checks describe the default configuration. Quarterly holding frequency
+is explicit in `DEFAULT_CONFIG`; unsupported holding frequencies fail rather than silently changing
+the accounting. Do not use the historical evaluation period to search for better parameters.
+
+### Baseline outputs
+
+All generated files are in `results/baseline/`:
+
+| File | Contents |
+|---|---|
+| `config.json` | Fixed parameters, period boundaries and processed input SHA-256 checksums |
+| `monthly_portfolio_returns.csv` | 432 rows per strategy, gross and 10/25-bps net returns, RF, market, decision and holding dates |
+| `quarterly_portfolio_returns.csv` | 144 rows per strategy, consistent compounded quarterly returns |
+| `quarterly_selections.csv` | Ranked top-K names, momentum scores, initial/end weights and realized quarterly outcomes |
+| `portfolio_weights.csv` | Each holding's initial, beginning-month and ending-month weights plus realized monthly return |
+| `turnover.csv` | Drift-based one-way turnover, gross risky notional, initial-formation indicator and assumed fee fractions |
+| `strategy_performance.csv` | Monthly-primary and quarterly-comparison metrics for four periods and cost scenarios |
+| `momentum_diagnostics.csv` | Precision@K, selected-name hit counts, turnover and consecutive-shortlist overlap |
+| `industry_selection_frequency.csv` | Selection counts for every industry, including zero counts, in every period |
+| `eligibility_exclusions.csv` | Lookback exclusions; empty for the delivered study |
+| `excluded_holding_periods.csv` | Incomplete holding quarters; empty for the delivered study |
+| `reference_comparison.csv` | Calculated versus supplied quarterly reference values and rounding differences |
+| `accounting_validation.json` | Monthly/quarterly reconciliation and weight/reference checks |
+| `run_validation.json` | Final input-preservation checks, test counts, notebook execution and visual-review evidence |
+| `baseline_summary.md` | Financial findings, complete formulas, accounting conventions and limitations |
+| `01_*.png` through `08_*.png` | Eight requested evaluation-period visualizations |
+| `annual_returns_evaluation.csv` | Compounded calendar-year gross returns behind the annual-return plot |
+| `test_execution.log`, `notebook_execution.log` | Test and notebook execution evidence |
+
+Stored returns, weights, fractions and fee rates are decimals. CSV precision is 12 decimal places.
+All input files under `data/raw/` and `data/processed/` are unchanged. Monthly industry data alone
+drive selection and holdings; daily returns are not used for this baseline.
+All 23 notebook code cells executed without cell errors and embedded all eight figures. The notebook
+command exited successfully; the restricted runtime logged a process-enumeration permission warning
+during kernel shutdown after execution. This did not affect the calculations or saved outputs.
+
+### Accounting and costs
+
+Momentum uses exactly six complete calendar months through the decision date. Ties break by
+ascending industry identifier. Missing lookback observations exclude that industry, with a logged
+reason. Too few eligible names causes failure. Future holding returns never determine selections.
+Missing realized returns cause failure rather than hindsight substitution. Incomplete quarters are
+explicitly excluded; internal calendar gaps cause failure to avoid a discontinuous wealth series.
+
+Within a quarter, each industry's dollar holding compounds independently. Monthly portfolio
+returns follow aggregate wealth, with no monthly rebalance. The compounded monthly portfolio
+return is verified against the initial-weighted average of industry quarterly returns.
+
+One-way turnover is half the sum of absolute changes between drifted and target weights, including
+residual cash. Initial formation from cash is 100% turnover and is charged. Subsequent full replacement
+also has 100% turnover. Gross risky traded notional counts buys and sells separately and generally
+equals twice one-way turnover after formation. The quoted 10/25 bps apply **once to one-way turnover**.
+For cost rate c and turnover T, the wealth haircut is cT; first-month net return is
+`(1 - c*T) * (1 + gross_return) - 1`. This is a proportional target-weight approximation; it does not
+solve for exact post-fee share trades. It is not an observed execution cost. The published market
+benchmark is shown without modeled trading costs.
+
+One continuous simulation starts in 1990. Reporting windows rebase wealth but preserve preceding
+holdings and actual turnover at their starts. No new cash-entry fee is invented at a split boundary.
+
+### Metrics and verified findings
+
+For N observations and f=12 monthly or f=4 quarterly, CAGR is `product(1+r) ** (f/N) - 1`.
+Volatility uses sample standard deviation times `sqrt(f)`. Sharpe uses the mean of `r-RF` divided
+by its sample standard deviation, times `sqrt(f)`. Sortino uses the same mean divided by
+`sqrt(mean(min(r-RF,0)**2))`, times `sqrt(f)`; the denominator includes every observation.
+Quarterly RF compounds the three monthly RF observations. Drawdown includes initial wealth of 1.
+Positive-quarter and market-outperformance percentages always use complete calendar quarters.
+Undefined ratios are NaN. Full conventions are in `results/baseline/baseline_summary.md`.
+
+For January 2015–December 2025, gross monthly-frequency results are:
+
+| Strategy | CAGR | Annualized volatility | Sharpe | Final wealth from $100 |
+|---|---:|---:|---:|---:|
+| Top-5 momentum | 13.62% | 21.22% | 0.618 | $407.42 |
+| Equal-weight 49 industries | 11.57% | 16.57% | 0.631 | $333.39 |
+| Broad market | 13.32% | 15.54% | 0.764 | $395.52 |
+
+All supplied quarterly references match within their rounding tolerances. Monthly and quarterly
+volatility/Sharpe differ because their sampling frequencies differ. First-quarter 2015 selections
+are Trans, Rtail, Clths, Guns and Hlth, with gross return 4.08733%.
+Momentum beats the market in 47.73% of evaluation quarters; Precision@5 is 45.91%.
+Its average one-way turnover is 67.36%. Assumed 10/25-bps costs reduce its CAGR to 13.32%/12.86%.
+Its small gross return advantage over the market comes with higher volatility and a lower Sharpe.
+
+### Interpretation limits
+
+These are research portfolios, not directly tradable ETFs. The input history is a revised snapshot.
+Month-end labels are not verified publication timestamps; next-quarter execution assumes the signal
+can be acted upon then, without an established historical publication-lag adjustment. Transaction
+costs are assumed, not observed. Taxes, implementation fees, impact and liquidity are not modeled.
+Historical evaluation performance is not evidence of guaranteed future returns. No ML models,
+supervised labels, ML feature engineering, volatility forecasting, regime detection, macroeconomic
+integration or portfolio optimization are implemented. Task 2 stops at the baseline evaluation.
+
+## Task 3: financial feature engineering and supervised datasets
+
+Task 3 constructs inputs and outcomes for a future opportunity classifier and risk regressor. It does
+not train models, fit preprocessing estimators, select features, change strategies or run ML backtests.
+The existing monthly/daily industry datasets, monthly factors, baseline outputs and prior tests remain
+unchanged. The acquisition manifest gains one daily-factor entry; its three prior entries are preserved.
+
+### Reproduction
+
+From the project root, with the existing virtual environment active:
+
+```bash
+python src/download_data.py
+python src/preprocess_data.py --daily-factors-only
+python src/build_ml_dataset.py
+python -m unittest discover -s tests -v > results/features/test_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/03_feature_engineering.ipynb
+jupyter lab notebooks/03_feature_engineering.ipynb
+```
+
+For a fresh project, run `python src/preprocess_data.py` after downloading to process all four sources.
+For an existing Task 1/2 project, `--daily-factors-only` leaves the original cleaned files and validation
+reports untouched. The downloader reuses the three existing ZIPs without downloading them again.
+No new package dependencies were required.
+
+The daily-factor CSV contains 26,338 rows and five data columns, from 1926-07-01 through 2026-09-30.
+Its raw header identifies the 202609 CRSP database. Dates align exactly with daily industry returns
+both over full history and over the 9,067 reference dates in 1990–2025. All values are decimals,
+there are no missing values or duplicate dates, and `market_return = market_excess_return + risk_free_rate`.
+Raw structure, conversion comparisons, checksums and calendar alignment are recorded in
+`results/features/daily_factor_validation.json`. The existing parser selects the daily table by its
+header and date format, not fixed row offsets. No missing market return is forward-filled.
+
+### Panels and feature contract
+
+`data/processed/industry_ml_panel.csv` has **21,168 rows × 34 columns**, with one observation per
+industry and month-end decision date. There are 49 industries and 432 dates from 1990-01-31 through
+2025-12-31. `industry_ml_quarterly.csv` contains the **7,056 × 34** quarter-end subset, including
+ineligible final-period observations with explicit flags. Earlier history supplies rolling windows.
+
+Only **15 unique raw features** are model inputs: 14 numeric predictors plus categorical `industry`.
+The industry identifier is also part of the panel key; it is not numerically or ordinally encoded.
+The 34 output columns include identifiers, targets, date/split metadata, coverage counts and eligibility
+flags. More panel columns do not imply more features. The exact model lists are:
+
+```python
+OPPORTUNITY_FEATURES = [
+    "momentum_1m", "momentum_6m", "momentum_12_1", "volatility_63d",
+    "volatility_ratio_21_252", "drawdown_252d", "beta_252d",
+    "market_momentum_3m", "market_volatility_63d", "market_breadth_3m",
+    "smb_3m", "hml_3m", "industry"
+]
+RISK_FEATURES = [
+    "volatility_21d", "volatility_63d", "volatility_252d",
+    "volatility_ratio_21_252", "drawdown_252d", "beta_252d",
+    "market_volatility_63d", "industry"
+]
+```
+
+`feature_manifest.json` also defines opportunity ablation groups A (momentum and identity), B
+(industry risk), and C (market context), and future experiment lists A, A+B and A+B+C. No ablation
+experiment is performed. It separately lists identifiers, targets, evaluation metadata and every
+column prohibited as a model input. `feature_dictionary.csv` documents all 15 features' formulas,
+financial meanings, source files, windows, units, model memberships and missing-value rules.
+
+Key conventions:
+
+- `momentum_6m` compounds t−5 through t. `momentum_12_1` compounds **11 monthly returns**,
+  t−11 through t−1; a December 2019 decision uses January–November 2019.
+- Historical volatilities use sample standard deviation (`ddof=1`) times sqrt(252), with exactly
+  21, 63 or 252 complete daily observations. The 21/252 ratio is unitless; a zero denominator yields NaN.
+- Drawdown uses the latest 252 observations and initial wealth 1, returning a nonpositive decimal.
+- Beta uses 252 aligned daily pairs of industry-minus-RF and market-minus-RF returns, sample
+  covariance divided by sample market variance. Missing pairs or zero/nonfinite variance yield NaN.
+- Daily historical windows use the union of the source dates, keeping mismatches missing rather
+  than dropping dates to extend a lookback. No imputation is performed.
+- Market momentum compounds the latest three monthly total returns. Market volatility uses
+  63 daily total market returns. Breadth counts strictly positive compounded three-month returns
+  among industries with complete windows; eligible counts are audit metadata only.
+- `smb_3m` and `hml_3m` sum three monthly factor spreads; they are not compounded portfolio returns.
+
+### Targets and daily coverage
+
+Future industry and total market returns compound the next three complete calendar months after
+the decision month. `future_excess_return_3m` is industry return minus market return. Strictly greater
+industry return gives `target_outperformance=1`; a tie gives 0; a missing outcome stays missing.
+
+`target_volatility_3m` is the sample standard deviation of industry daily returns inside that future
+calendar window times sqrt(252). Actual eligible windows contain **59–65 reference trading dates**,
+not a fixed 63. The daily market-factor calendar must reach the endpoint or later, include all three
+months and at least two dates. Industry returns must be valid on every reference date, with no extra
+industry dates absent from the reference. Coverage counts and failure reasons are metadata. A date
+missing from both source files cannot be independently detected without an external calendar audit.
+
+`target_start_date` is strictly after `decision_date`. No target value uses an outcome after
+2025-12-31, even though newer returns are available in the downloaded files. October–December 2025
+features are retained, but all five future-outcome fields are missing and supervised eligibility is false.
+
+### Outcome-based partitions and eligibility
+
+All industries on one decision date have the same temporal `split`. A target must lie entirely within
+its partition. `eligible_opportunity` additionally requires complete opportunity features and its class
+label; `eligible_risk` requires complete risk features and its volatility target. `eligible_supervised`
+is the intersection. `exclusion_reason` records why a row cannot be used. **Filter eligibility and split,
+then select the explicit model feature list**; do not feed every panel column to an estimator.
+
+| Split | Allowed target dates | Actual monthly decision dates | Eligible monthly rows | Eligible quarterly rows |
+|---|---|---|---:|---:|
+| `train` | 1990-01-01–2009-12-31 | 1990-01-31–2009-09-30 | 11,613 | 3,871 |
+| `validation` | 2010-01-01–2014-12-31 | 2009-12-31–2014-09-30 | 2,842 | 980 |
+| `historical_evaluation` | 2015-01-01–2025-12-31 | 2014-12-31–2025-09-30 | 6,370 | 2,156 |
+
+Quarterly training decisions start in March 1990; the validation/evaluation first decisions are December
+2009/2014. The requested panel starts in January 1990, so the earliest training target actually starts
+in **February 1990**. No December 1989 decision row is created.
+
+October and November 2009 and 2014 are `purged_boundary`: 196 monthly rows, zero quarterly rows.
+October–December 2025 are `excluded_after_cutoff`: 147 monthly rows, including 49 quarterly rows.
+Temporal purge rows remain auditable in the full panel but are never eligible training/evaluation rows.
+There are no missing numeric historical features. The 147 missing classification targets and 147 missing
+volatility targets arise entirely from the final cutoff. All other target windows are complete.
+
+CSV loading example (no model fitting):
+
+```python
+import json
+from pathlib import Path
+import pandas as pd
+
+manifest = json.loads(Path("results/features/feature_manifest.json").read_text())
+panel = pd.read_csv(
+    "data/processed/industry_ml_panel.csv",
+    parse_dates=["decision_date", "target_start_date", "target_end_date"],
+    dtype={"industry": "category", "target_outperformance": "Int64"},
+)
+train = panel.loc[panel["split"].eq("train") & panel["eligible_opportunity"]]
+X = train[manifest["opportunity_features"]]
+y = train[manifest["classification_target"]]
+```
+
+### Task 3 outputs and descriptive findings
+
+`results/features/` contains the requested dictionary, manifest, split summary, validation report,
+training-only correlation matrix, class balance, summary and charts. Supporting artifacts include:
+
+- `daily_factor_validation.json` and daily-factor column statistics.
+- `feature_window_audit.csv`, `missing_values.csv`, `high_correlation_pairs.csv`.
+- `training_descriptive_statistics.csv`, `training_industry_outperformance.csv`.
+- `worked_examples.json` with three independent actual-data calculations.
+- `baseline_class_balance_comparison.json` reconciling Task 2 quarterly outcomes.
+- `build_execution.log`, `test_execution.log`, `notebook_execution.log` and `run_validation.json`.
+
+All eight discovery charts use **training data only**: feature distributions, correlations, class balance,
+industry outperformance rates, future-volatility distribution, historical-versus-future volatility,
+representative rolling betas and market breadth. Validation/evaluation inspection is restricted to
+coverage, integrity and requested descriptive reporting.
+
+Training correlations above 0.85 are volatility_21d versus volatility_63d (**0.8994**) and
+volatility_63d versus volatility_252d (**0.8554**). All features are retained. Monthly class-1 rates are
+50.2626% training, 51.7241% validation and 45.4474% historical evaluation. Training future-volatility
+mean is 0.218575, median 0.182894 and 5th–95th percentiles 0.098158–0.459681, all annualized decimals.
+
+Across the same 44 completed evaluation quarters used in Task 2, the universe outperformance rate
+is **46.3358%**, compared with momentum Precision@5 of **45.9091%**. Industry and market returns
+reconcile on the same decisions and target windows. Uniform random selection has this expected
+unconditional hit rate, but random selection is not the primary investment benchmark. The comparison
+is descriptive, not a significance claim or feature-tuning signal.
+
+The three notebook examples are Banks at 1990-01-31, Oil at 2008-09-30 and Softw at 2019-12-31.
+Their future windows contain 61, 64 and 62 trading dates, respectively. The notebook recomputes
+momentum, risk, beta, context and targets from actual historical inputs.
+
+### Verification and limits
+
+All **58 tests pass**: the 26 existing tests plus 32 feature/target tests. Tests cover exact windows,
+compounding, aligned excess-return beta, risk formulas, zero/invalid inputs, future-return/factor
+perturbations, missing outcomes, strict tie rules, target coverage, split purging and the 2025 cutoff.
+The 22 notebook code cells execute with no cell errors and embed eight charts. The runtime reports
+a sandbox process-enumeration warning during kernel shutdown after successful execution; saved
+outputs are complete. Original source/processed file checksums and baseline artifacts remain intact.
+
+Adjacent monthly targets overlap, and contemporaneous industries share shocks. These rows are
+not statistically independent. Future work must preserve temporal grouping and avoid random row
+splits or fitting transformations on the entire panel. Task 3 fits no scaler, imputer, encoder, feature selector or
+model. The 2015–2025 period is historical evaluation already inspected in Task 2.
+
+Industry portfolios are research portfolios rather than directly tradable ETFs. The historical snapshot
+is revised; month-end labels are assumed usable at decision dates, while actual historical publication
+timestamps remain unverified. All supervised targets stop at December 2025. No additional features,
+ML training, HAR/GARCH fitting, optimization, new strategy or ML backtest is included in Task 3.
+
+## Task 4: opportunity prediction and frozen-model portfolio evaluation
+
+The completed experiment is documented in [the results report](results/opportunity/opportunity_summary.md)
+and [the executed notebook](notebooks/04_opportunity_modeling.ipynb). All calculations use the existing
+downloaded financial datasets. Task 4 acquires no additional data and does not overwrite Task 1–3 data,
+baseline results, feature artifacts or existing tests.
+
+### Reproduce Task 4 from the project root
+
+Use the delivered source/processed data and existing baseline/feature artifacts, or reproduce Tasks 1–3
+first using their instructions above. Retaining the original data snapshot is necessary for exact results.
+Use the locked environment for matching model behavior: scikit-learn 1.9.1, XGBoost 3.4.1, NumPy 2.5.5,
+pandas 3.1.1, SciPy 1.18.1 and joblib 1.6.0. The pure-L2 setting uses the scikit-learn 1.9 `l1_ratio=0`
+API; older sklearn releases need a compatible environment, not an unrecorded parameter substitution.
+
+```bash
+source .venv/bin/activate
+python -m pip check
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -u src/train_opportunity_models.py --stage train > results/opportunity/training_execution.log 2>&1
+python -u src/train_opportunity_models.py --stage evaluate > results/opportunity/evaluation_execution.log 2>&1
+python -u src/opportunity_backtest.py > results/opportunity/backtest_execution.log 2>&1
+python -m unittest discover -s tests -v > results/opportunity/test_execution.log 2>&1
+python -m ipykernel install --prefix .venv --name sector-rotation --display-name "Python (sector-rotation)"
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/04_opportunity_modeling.ipynb > results/opportunity/notebook_execution.log 2>&1
+```
+
+The delivered run additionally redirected `MPLCONFIGDIR`, `XDG_CACHE_HOME`, `IPYTHONDIR` and
+`JUPYTER_RUNTIME_DIR` to writable workspace scratch directories. These are environment conveniences,
+not modeling parameters. The notebook reads completed results and verifies predictions; it does not
+rerun training. Repeating the train stage replaces Task 4 outputs with the same prescribed experiment;
+the historical evaluation must not be used to change the experiment. Timestamps and serialized bytes
+may differ across environments; configurations, source hashes and fit-data hashes are recorded.
+
+Official implementation references: [scikit-learn LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html),
+[ColumnTransformer](https://scikit-learn.org/stable/modules/generated/sklearn.compose.ColumnTransformer.html),
+and [XGBoost Python API](https://xgboost.readthedocs.io/en/stable/python/python_api.html).
+
+### Inputs, chronology and selection
+
+The authoritative input contract is `results/features/feature_manifest.json`. Group A contains
+`momentum_1m`, `momentum_6m`, `momentum_12_1`, `industry`. Group B adds `volatility_63d`,
+`volatility_ratio_21_252`, `drawdown_252d`, `beta_252d`. Group C adds `market_momentum_3m`,
+`market_volatility_63d`, `market_breadth_3m`, `smb_3m`, `hml_3m`. These are exactly 4/8/13 raw
+features. Industry is an unordered category encoded inside each pipeline. No future outcomes, target,
+date, split or audit field enters either classifier. Outcome metadata is joined after prediction.
+
+| Use | Permitted outcome years | Eligible monthly rows | Eligible quarterly rows |
+|---|---|---:|---:|
+| Candidate fitting | 1990–2009 | 11,613 | 3,871 (not used for fitting) |
+| Validation selection | 2010–2014 | 2,842 (used only in final refit) | 980 / 20 quarters |
+| Frozen historical evaluation | 2015–2025 | 6,370 (not fitted) | 2,156 / 44 quarters |
+
+Final fitting combines 14,455 monthly training and validation rows. All target windows must stay
+inside their partition; all outcomes end by December 2025. Candidate fit decisions end September 2009;
+final refit decisions end September 2014. Evaluation decisions span December 2014–September 2025,
+and portfolio holding periods span January 2015–December 2025. Monthly targets overlap; neither
+monthly rows nor contemporaneous industries constitute independent observations.
+
+The 36 candidates are 12 Logistic Regression fits (four C values per group) and 24 XGBoost fits
+(eight shallow-tree settings per group). `experiment_config.json` is written before fitting.
+Selection maximizes mean quarterly Precision@5, with lower log loss as the tie-breaker; an exact
+remaining tie resolves by candidate identifier. `selected_model_configs.json` is written before refit
+and evaluation. Models and inputs are checksum-verified before the evaluation-only stage.
+
+| Family | A: momentum | B: add risk | C: add context | Selected configuration |
+|---|---:|---:|---:|---|
+| Logistic Regression | 52% | **63%** | 58% | B, C=0.01, pure L2, lbfgs |
+| XGBoost | 57% | **61%** | 60% | B, depth=3, trees=200, learning rate=0.03 |
+
+These are validation Precision@5 values for the best prescribed candidate in each group. Logistic
+Regression is the overall preferred configuration, selected before evaluation. LR uses numerical
+StandardScaler and industry OneHotEncoder; XGBoost uses numerical passthrough and the same categorical
+encoding. XGBoost fixed settings include min_child_weight=10, subsample=0.8, colsample_bytree=0.8,
+reg_lambda=5, binary:logistic, logloss, seed=42 and one CPU worker. No resampling, class weighting,
+probability calibration, optimized threshold, extra predictor or retraining schedule is used.
+
+### Historical results and interpretation
+
+| Metric | Logistic Regression | XGBoost | Momentum |
+|---|---:|---:|---:|
+| Precision@5 | 48.18% | 47.73% | 45.91% |
+| Pooled ROC-AUC | 0.4983 | 0.5010 | — |
+| Mean within-quarter ROC-AUC | 0.5339 | 0.5236 | — |
+| Mean within-quarter Spearman | 0.0587 | 0.0329 | — |
+| Gross CAGR | 16.35% | 12.38% | 13.62% |
+| CAGR at 10 bps | 16.08% | 12.10% | 13.31% |
+| CAGR at 25 bps | 15.68% | 11.66% | 12.85% |
+| Gross annualized volatility | 18.84% | 21.35% | 21.22% |
+| Gross Sharpe | 0.799 | 0.565 | 0.618 |
+| Gross maximum drawdown | −22.09% | −34.86% | −25.24% |
+| Mean quarterly turnover, cash start | 57.81% | 64.34% | 67.82% |
+
+The broad market has 13.32% CAGR, 15.54% volatility and 0.764 Sharpe. Equal-weight 49 industries
+has 11.57% gross CAGR (11.54%/11.51% at 10/25 bps). Full monthly-primary and quarterly-secondary
+metrics, class confusion counts and selection frequencies are saved in CSVs. Both ML models have
+zero undefined quarterly AUC or Spearman dates. Classification uses the fixed 0.5 threshold.
+
+The slightly higher shortlist hit rates represent five and four extra hits out of 220 selections.
+Pooled discrimination remains near chance. Logistic Regression's better ranking coincides with
+higher realized wealth, whereas XGBoost's does not; payoff magnitudes and timing matter. Neither
+the small ranking differences nor the larger realized return differences establish significance.
+Both ML strategies have lower turnover than momentum but remain concentrated and more volatile
+than the market. XGBoost does not provide incremental benefit over LR in this experiment.
+
+Adding historical risk improves best-per-group validation Precision@5; adding market context
+does not. A shared context variable adds a common offset to fixed additive LR logits and therefore
+cannot directly alter within-date rankings. Refitting may change other coefficients. XGBoost can
+learn context interactions. The LR model's largest numerical coefficient is 12–1 momentum (+0.1244
+per development SD); six-month momentum is negative conditional on the other inputs (−0.0810).
+These are associations, not causal effects. XGBoost industry dummy gain sums to 79.46%; this
+49-column aggregate is not directly comparable to a single numeric feature's opportunity to split.
+Validation-only permutation effects are small and sometimes negative; none caused feature removal.
+
+Both models show aggregate overconfidence in evaluation: predicted-class confidence exceeds
+accuracy by 3.31/3.74 percentage points, and ten-bin ECE is 0.0422/0.0450. Mean probabilities
+(0.5055/0.5084) exceed the observed outperformance fraction (0.4634). Bin counts, reliability curves
+and Brier/log-loss metrics are reported; sparse bins and dependence limit calibration conclusions.
+
+### Accounting, examples and delivered files
+
+`backtest.run_backtest` has one optional `additional_allocations` argument. Existing defaults and
+accounting remain intact. All four active portfolios start from cash in January 2015, select and
+rebalance quarterly, then allow monthly weight drift. Fees follow Task 2: one-way turnover is half
+the absolute change in risky plus cash weights; fee=c×turnover, deducted before the first month's
+gross return. Initial turnover is 1. The market is an uncharged benchmark. Gross baseline returns
+match the original continuous-history results; only the January 2015 fee changes. The saved
+reconciliation verifies terminal-wealth ratio `(1−c)/(1−c×original_first_turnover)` and unchanged
+later monthly net returns. Prior baseline files are untouched.
+
+Three example holding quarters were fixed before evaluation:
+
+| Holding quarter | LR five selected industries | LR gross return | XGB gross return | Market return |
+|---|---|---:|---:|---:|
+| 2015 Q1 | Ships, Trans, Guns, Hlth, LabEq | 6.08% | 1.23% | 1.70% |
+| 2020 Q1 | LabEq, Guns, ElcEq, Chips, Toys | −21.82% | −30.60% | −20.20% |
+| 2025 Q4 | Smoke, Banks, Fin, Aero, Guns | 1.07% | −0.33% | 2.48% |
+
+The notebook and `worked_prediction_examples.csv` contain both models' five holdings, probabilities,
+historical features, actual industry outcomes, and gross/net portfolio comparisons for each example.
+
+New code: `src/train_opportunity_models.py`, `src/opportunity_backtest.py`,
+`tests/test_opportunity_models.py`, `notebooks/04_opportunity_modeling.ipynb`.
+Modified existing files: `src/backtest.py` (optional allocation input) and this README.
+
+`results/opportunity/` contains all requested outputs plus:
+
+- Four serialized pipelines: two training-only candidates and two final frozen models.
+- `model_provenance.json`, `evaluation_audit.json`, `portfolio_validation.json`, `run_validation.json`.
+- Validation and evaluation predictions, per-quarter metrics, best-per-group ablation results.
+- Monthly/quarterly portfolio returns, holdings/weights, turnover and industry selection counts.
+- Calibration bins/summary, baseline reconciliation and three worked examples.
+- Nine PNG charts and execution logs for training, evaluation, backtesting, tests and notebook.
+
+All **78 tests pass** (58 existing plus 20 new synthetic tests). The notebook executes all 19 code
+cells without cell errors and embeds nine charts. A sandbox process-enumeration warning occurs
+during kernel shutdown after successful execution; notebook outputs are saved and nbconvert exits
+successfully. Preservation hashes verify the earlier data, tests, baseline and feature results.
+
+Only 20 validation quarters support 36 candidates, with overlapping and correlated outcomes.
+The historical evaluation period has already been inspected for baselines. French portfolios are
+revised research series with unverified publication-time availability and are not executable ETFs.
+Labels through December 2014 are assumed available for January 2015 deployment. Costs are
+illustrative; capacity, taxes and execution timing are unmodeled. These remain research limitations.
+Task 4 stops here: no volatility forecasting, macro integration, optimizer or subsequent phase is added.
+
+## Task 5: industry volatility forecasting
+
+Task 5 is implemented in `src/train_risk_models.py`, with reproducible reporting in
+`src/risk_reporting.py`, synthetic tests in `tests/test_risk_models.py`, and the executed
+`notebooks/05_volatility_forecasting.ipynb`. Results, pipelines and eight charts are in
+`results/risk/`; see `risk_summary.md` for all experiments, diagnostics and worked examples.
+Existing data, code, tests, opportunity pipelines and earlier results remain unchanged.
+Logistic Regression remains the frozen primary opportunity model.
+
+Run from the project root in the existing locked environment:
+
+```bash
+source .venv/bin/activate
+mkdir -p results/risk
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -u src/train_risk_models.py --stage train > results/risk/training_execution.log 2>&1
+python -u src/train_risk_models.py --stage evaluate > results/risk/evaluation_execution.log 2>&1
+python src/risk_reporting.py > results/risk/reporting_execution.log 2>&1
+python -m unittest discover -s tests -v > results/risk/test_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/05_volatility_forecasting.ipynb > results/risk/notebook_execution.log 2>&1
+```
+
+Reporting regenerates the unexecuted notebook; execute it afterward. Writable runtime-cache
+locations may be supplied through MPLCONFIGDIR, IPYTHONDIR and JUPYTER_RUNTIME_DIR.
+Jupyter requires permission to create a local kernel socket.
+
+The risk manifest supplies exactly eight available inputs. HAR and XGBoost A use only
+21/63/252-day volatility; XGBoost B uses all eight, encoding industry as unordered categorical
+indicators. No new predictor is engineered. HAR logs its three predictors; Ridge scales them
+inside a development-fitted pipeline. XGBoost uses numerical inputs in original scales.
+Both fitted families predict log future volatility and exponentiate without a bias correction.
+This does not necessarily estimate conditional arithmetic mean volatility. Nonpositive or
+nonfinite values raise errors, without silent imputation or clipping. HAR is an adaptation,
+not an exact original HAR-RV replication.
+
+All candidates use 11,613 eligible monthly training rows with outcomes in 1990–2009.
+Selection uses 980 quarterly validation rows with outcomes in 2010–2014. Final fits use
+14,455 monthly train-plus-validation rows and remain fixed for 2,156 evaluation rows over
+44 quarters in 2015–2025. Boundary-crossing windows are excluded by the existing partitions;
+no 2026 outcomes enter. Outcomes are attached only after forecasting. The search space is
+saved before fitting; selection is saved before frozen historical evaluation.
+
+Twenty fitted candidates (OLS, Ridge alpha 0.1/1/10, and sixteen prescribed XGBoost settings)
+plus two persistence baselines are compared by original-scale validation MAE, then RMSE.
+Best HAR is Ridge alpha=10. The preferred approach is XGBoost A, depth=2, 100 trees,
+learning_rate=0.03, min_child_weight=10, subsample=0.8, colsample_bytree=0.8, reg_lambda=5,
+objective=reg:squarederror, seed=42. CPU histogram training uses one worker. Full parameters,
+package versions, feature order, source checksums and fit-data hashes are recorded.
+
+| Approach | Validation MAE (pp) | Historical MAE (pp) | Historical RMSE (pp) | Historical quarterly Spearman |
+|---|---:|---:|---:|---:|
+| Recent persistence | 5.986 | 6.788 | 11.013 | 0.7982 |
+| Long-term persistence | 6.694 | 7.199 | 10.973 | 0.8203 |
+| HAR Ridge 10 | 5.208 | 5.796 | 9.916 | 0.8240 |
+| XGBoost A | 5.081 | 5.862 | 9.925 | 0.8244 |
+
+Here pp means annualized-volatility percentage points: MAE 0.05 equals five pp.
+HAR slightly beats XGBoost historically, but the preferred approach remains the validation
+winner. Extra risk features do not improve validation MAE. Long-term persistence has lower
+historical QLIKE than either fitted model, so improvements depend on the loss function.
+Strong risk-ranking correlations contrast with weak relative-outperformance prediction in
+Task 4; regression and classification metrics are not directly comparable.
+
+The preferred model's predicted least/most volatile groups realize average annualized volatility
+of 15.60%/38.16%. Overlap with actual bottom/top five averages 2.55/3.68 industries.
+Every model underestimates all 49 industries in COVID 2020 Q1; XGBoost bias is −47.77 pp.
+Its 2022 bias is −5.17 pp; remaining-quarter bias is +0.07 pp. Realized-volatility quintiles
+are evaluation-only descriptive diagnostics. These results do not support treating forecasts
+as protection from unexpected shocks.
+
+`preferred_risk_forecasts.csv` supplies 2,156 unique decision_date/industry keys, model identifier,
+forecast and risk rank, without future outcome columns. Keys match the frozen LR opportunity
+predictions. `evaluation_predictions.csv` contains all 8,624 forecasts with outcomes and errors;
+`quarterly_risk_rankings.csv` contains 176 quarterly diagnostics. No investment policy or
+portfolio backtest is constructed. Three predeclared examples are Banks at December 2014,
+Oil at December 2019 and Softw at December 2021; all inputs and forecasts are saved in
+`worked_examples.csv` and explained in the notebook.
+
+All 88 tests pass: 78 existing plus 10 new synthetic risk tests. They check manifest and forbidden
+columns, temporal boundaries and evaluation-fit rejection, persistence, positive/log transforms,
+known MAE/RMSE/QLIKE, deterministic complete rankings, future-target perturbation, pipeline
+reloads and training-fitted scaling. `run_validation.json` records notebook execution and
+preservation hashes. No prior artifacts are overwritten.
+
+Only 20 validation quarters support selection; overlapping monthly targets and cross-industry
+shocks reduce effective independence. Historical evaluation was already inspected in earlier
+tasks and is not an untouched holdout. Revised research portfolios and unverified historical
+publication timestamps remain limitations. Exponentiation, stress underprediction and metric
+choice matter. No causal, significance, live-performance or forecast-interval claim is made.
+Task 5 stops without opportunity retraining, extra features, macro data, GARCH, covariance
+forecasting, walk-forward retraining, portfolio optimization or risk-aware investment strategies.
+
+## Task 6: risk-aware industry prospect selection
+
+Task 6 combines the frozen LR opportunity and validation-selected XGBoost risk forecasts.
+Implementation: `src/risk_aware_selection.py`; reporting: `src/risk_aware_reporting.py`;
+tests: `tests/test_risk_aware_selection.py`; executed notebook:
+`notebooks/06_risk_aware_selection.ipynb`. All new results are in `results/risk_aware/`.
+See `risk_aware_summary.md` for full metrics and all three worked shortlist decisions.
+
+Reproduce from the project root in the existing locked environment:
+
+```bash
+source .venv/bin/activate
+mkdir -p results/risk_aware
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -u src/risk_aware_selection.py --stage validate > results/risk_aware/validation_execution.log 2>&1
+python -u src/risk_aware_selection.py --stage evaluate > results/risk_aware/evaluation_execution.log 2>&1
+python -m unittest discover -s tests -v > results/risk_aware/test_execution.log 2>&1
+python src/risk_aware_reporting.py > results/risk_aware/reporting_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/06_risk_aware_selection.ipynb > results/risk_aware/notebook_execution.log 2>&1
+```
+
+Reporting regenerates the unexecuted notebook; execute afterward. Runtime-cache directories may
+be redirected as in earlier tasks, and Jupyter requires a local kernel socket. No new data is acquired.
+Existing training-only LR is loaded. The already-selected XGBoost configuration is reconstructed on
+training-only observations to verify saved validation forecasts; there is no hyperparameter search or
+final-model retraining. Prediction provenance, input hashes and selection timestamps are saved.
+
+Validation merges 980 observations over 20 quarters; historical evaluation merges 2,156 over
+44 quarters, each with 49 unique industries. All joins enforce identical one-to-one keys. Probabilities
+are finite in [0,1], and historical/predicted volatility is positive and finite. `merged_predictions.csv`
+and `quarterly_scores.csv` contain decision inputs and scores without future outcomes. Outcomes
+are attached to selections and worked examples only after decisions are computed.
+
+Strategies A/B are momentum/LR probability. C/D combine those respective signals with historical
+63-day volatility; E/F combine them with forecast volatility. All use five equal initial weights of 20%,
+quarterly rebalancing and monthly weight drift through the existing backtest engine. Equal-weight 49
+and the broad market remain benchmarks. All active strategies start from cash in both comparisons.
+A and B reproduce Task 4 common-cash-start monthly gross and net returns within numerical tolerance.
+
+Scores use average cross-sectional ranks for ties and normalization (rank−1)/(N−1). Opportunity ranks
+ascend; risk ranks descend. Score=(1−lambda)×opportunity percentile+lambda×risk attractiveness.
+Final score ties sort by industry identifier. This is a multi-criteria heuristic, not expected return,
+Sharpe forecasting, covariance modeling or capital optimization.
+
+The shared lambda is **0.75**, selected by mean validation net monthly Sharpe across C–F at 25 bps.
+Candidate means were 1.0312/1.0662/1.3668/1.6494 for lambda 0.10/0.25/0.50/0.75. Lambda zero
+(reference only) scored 0.9813. Exact selection ties prefer the smaller lambda. The weight was recorded
+before this task's historical evaluation; no historical sensitivity search or strategy redesign was done.
+
+| Strategy | Gross CAGR | CAGR 10 bps | CAGR 25 bps | Portfolio volatility | Gross Sharpe | Average turnover |
+|---|---:|---:|---:|---:|---:|---:|
+| A Momentum | 13.62% | 13.31% | 12.85% | 21.22% | 0.618 | 67.82% |
+| B LR probability | 16.35% | 16.08% | 15.68% | 18.84% | 0.799 | 57.81% |
+| C Momentum + historical risk | 9.07% | 8.82% | 8.43% | 13.45% | 0.572 | 59.45% |
+| D LR + historical risk | 10.69% | 10.43% | 10.04% | 13.80% | 0.668 | 59.56% |
+| E Momentum + forecast risk | 8.29% | 8.09% | 7.78% | 12.74% | 0.539 | 47.78% |
+| F LR + forecast risk | 10.20% | 9.99% | 9.68% | 12.86% | 0.671 | 47.44% |
+
+All risk-aware strategies reduce historical volatility but sacrifice CAGR versus their opportunity-only
+counterparts. E versus C lowers volatility by 0.72 pp and turnover by 11.68 pp, but lowers CAGR by
+0.78 pp and Sharpe by 0.032. F versus D lowers volatility by 0.94 pp and turnover by 12.12 pp,
+but lowers CAGR by 0.49 pp; its Sharpe is only 0.003 higher. F's Sharpe remains below B's.
+Forecast risk therefore has mixed incremental decision value. No final strategy is selected solely
+because it wins a historical metric. The validation-selected procedure is distinguished from these
+retrospective comparisons; no significance claims are made.
+
+COVID 2020 Q1 gross returns were A −23.45%, B −21.82%, C −14.22%, D −20.20%, E −19.04%,
+F −17.87%, versus market −20.20%. In 2022, F returned +3.27%, D +3.14%, B +16.42% and market
+−19.92%. Stress protection is neither uniform nor guaranteed by lower individual-industry volatility.
+Portfolio volatility above is measured from monthly portfolio returns; selected-industry average
+volatility is reported separately. Quarterly excess return is versus market, with RF-relative excess
+also saved. Benchmark Precision@5 and five-name overlap are undefined and remain blank.
+
+`worked_shortlist_examples.csv` contains all 882 candidate-strategy rows for decisions December 2014,
+December 2019 and December 2021. It includes inputs, percentiles, scores, selection status, entry/exit
+versus A/B, score cutoff explanations and subsequent outcomes. For example, Rtail enters F in December
+2014 with opportunity percentile 0.4375, risk attractiveness 0.9583 and score 0.8281. It replaces a name
+with a lower combined score, not because of any subsequent realized outcome. The high lambda often
+replaces the entire opportunity-only shortlist with relatively stable industries.
+
+All 98 tests pass (88 existing plus 10 new scoring/alignment tests). They cover one-to-one alignment,
+invalid inputs, complete universes, normalized tied ranks, risk direction, weighted scores, five-name
+selection, deterministic ties, lambda-zero equivalence, future-outcome invariance and lambda choice.
+Execution checks additionally verify training-only prediction provenance, selection chronology,
+portfolio accounting, transaction costs and Task 4 reconciliation. Preservation hashes and notebook
+execution details are in `run_validation.json`. All previous datasets, models, code and results remain
+unchanged; only this README is modified among existing project files.
+
+Only 20 validation quarters support an additional selection layer. Monthly targets overlap, industries
+share shocks, and 2015–2025 has been inspected in earlier tasks. A high lambda prioritizes relative low
+risk; ranks discard absolute magnitudes and covariance. Research portfolios are revised, publication
+availability is unverified, and costs remain illustrative. No advanced optimization, macro variables,
+new predictor, walk-forward retraining or historical-driven parameter selection was introduced.
+Task 6 stops here.
+# Task 3: financial features and supervised datasets
+
+Monthly panel: 21,168 observations, 432 decision dates, 49 industries. Quarterly panel: 7,056 observations. Both retain excluded rows with eligibility flags.
+
+Exactly 15 raw features: 14 numeric and the original categorical industry identifier. Opportunity uses 13; risk uses 8. No model or preprocessing estimator is fitted.
+
+## Chronological partitions
+
+| Frequency | Split | Decision dates | Rows | Eligible both models | First decision | Last decision |
+|---|---|---:|---:|---:|---|---|
+| monthly | train | 237 | 11613 | 11613 | 1990-01-31 | 2009-09-30 |
+| monthly | purged_boundary | 4 | 196 | 0 | 2009-10-31 | 2014-11-30 |
+| monthly | validation | 58 | 2842 | 2842 | 2009-12-31 | 2014-09-30 |
+| monthly | historical_evaluation | 130 | 6370 | 6370 | 2014-12-31 | 2025-09-30 |
+| monthly | excluded_after_cutoff | 3 | 147 | 0 | 2025-10-31 | 2025-12-31 |
+| quarterly | train | 79 | 3871 | 3871 | 1990-03-31 | 2009-09-30 |
+| quarterly | validation | 20 | 980 | 980 | 2009-12-31 | 2014-09-30 |
+| quarterly | historical_evaluation | 44 | 2156 | 2156 | 2014-12-31 | 2025-09-30 |
+| quarterly | excluded_after_cutoff | 1 | 49 | 0 | 2025-12-31 | 2025-12-31 |
+
+Target periods must lie entirely in training (1990-01-01–2009-12-31), validation (2010-01-01–2014-12-31), or historical evaluation (2015-01-01–2025-12-31). October/November 2009 and 2014 decisions are purged. December decisions move to the next partition. The first requested decision is January 1990, so the first training target starts February 1990. October–December 2025 decisions retain features but have no targets; no 2026 outcomes are used.
+
+## Exact feature lists
+
+Opportunity: momentum_1m, momentum_6m, momentum_12_1, volatility_63d, volatility_ratio_21_252, drawdown_252d, beta_252d, market_momentum_3m, market_volatility_63d, market_breadth_3m, smb_3m, hml_3m, industry.
+
+Risk: volatility_21d, volatility_63d, volatility_252d, volatility_ratio_21_252, drawdown_252d, beta_252d, market_volatility_63d, industry.
+
+## Training-only correlation findings
+
+- volatility_21d / volatility_63d: Pearson r = 0.8994.
+- volatility_63d / volatility_252d: Pearson r = 0.8554.
+
+These are flags, not feature-removal decisions. All specified predictors are retained. Shared market features repeat across industries; panel observations are dependent.
+
+## Class balance
+
+| Frequency | Split | Observations | Class 1 rate |
+|---|---|---:|---:|
+| monthly | train | 11613 | 50.2626% |
+| monthly | validation | 2842 | 51.7241% |
+| monthly | historical_evaluation | 6370 | 45.4474% |
+| quarterly | train | 3871 | 49.9613% |
+| quarterly | validation | 980 | 51.6327% |
+| quarterly | historical_evaluation | 2156 | 46.3358% |
+
+Across the same 44 complete 2015–2025 quarters, the unconditional universe rate is 46.3358%, versus momentum Precision@5 of 45.9091%. The unconditional rate is the expected hit rate of uniform random selection; random selection is not the primary investment benchmark. This is descriptive, not evidence of significance or a new strategy.
+
+## Training future-volatility distribution
+
+- count: 11613.000000
+- mean: 0.218575
+- std: 0.128335
+- min: 0.045377
+- 5%: 0.098158
+- 25%: 0.137150
+- 50%: 0.182894
+- 75%: 0.257000
+- 95%: 0.459681
+- max: 1.586310
+
+Volatility is an annualized decimal (0.25 means 25%). Windows use actual daily reference dates, not a fixed 63-day count.
+
+## Missingness and coverage
+
+Numeric feature missing cells: 0. Missing classification targets: 147; missing risk targets: 147. Reasons and eligible industry/trading-day counts remain audit metadata, never predictors.
+
+Historical daily windows use the union of source industry and factor dates; any missing entry remains NaN. Beta needs 252 exact aligned pairs. No forward-fill or dropping invalid dates to extend a window. Zero volatility denominators and zero market variance yield NaN. All observed source dates align in this snapshot.
+
+Future volatility requires reference-calendar coverage through the target calendar endpoint, observations in all three months, at least two dates, no extra industry dates outside that reference and valid industry returns on every reference date. Reference availability after an endpoint can certify calendar completeness, but no post-end return value enters the target. A missing reference trading day cannot be detected independently if absent from both files; no external exchange-calendar audit is claimed.
+
+## Three worked historical checks
+
+- 1990-01-31 Banks: momentum_6m=-0.187068, momentum_12_1=0.124773, beta_252d=1.012871; target 1990-02-01–1990-04-30 has 61 daily observations, industry return=-0.036635, market return=0.014196, class=0, future volatility=0.133262.
+- 2008-09-30 Oil: momentum_6m=-0.118085, momentum_12_1=-0.018731, beta_252d=0.925484; target 2008-10-01–2008-12-31 has 64 daily observations, industry return=-0.176197, market return=-0.221562, class=1, future volatility=0.977559.
+- 2019-12-31 Softw: momentum_6m=0.104528, momentum_12_1=0.357240, beta_252d=1.212742; target 2020-01-01–2020-03-31 has 62 daily observations, industry return=-0.099418, market return=-0.202001, class=1, future volatility=0.584556.
+
+Detailed raw observations and independent recomputations are in worked_examples.json and the notebook.
+
+## Usage and limitations
+
+Read the panel with industry as an unordered category. Filter the appropriate eligibility flag and split, then select only the model's explicit feature list. Do not use target returns, counts, eligibility flags, split or dates as predictors. No scaler, encoder, imputer or feature selector has been fitted. The 12–1 convention is 11 returns from t−11 through t−1; SMB/HML are three-month sums of spreads.
+
+Adjacent monthly target windows overlap. All industries share many shocks, so neither row-wise independence nor random splitting is appropriate. Training charts and correlations use training rows only. Validation and historical evaluation are inspected only for coverage, integrity and requested descriptive reporting. 2015–2025 was already inspected in Task 2 and is historical evaluation, not an untouched holdout.
+
+Kenneth French portfolios are research portfolios, not directly tradable ETFs. The source is a revised historical snapshot. Month-end labels are assumed available at decisions, but historical publication timestamps are not established. No training, feature selection, additional predictors, strategy changes or ML backtests are implemented.
+# Task 4: opportunity classification and portfolio results
+
+Overall preferred configuration, selected before historical evaluation: **lr_B_C0.01**.
+
+36 predefined candidates (12 Logistic Regression, 24 XGBoost). Training uses 11,613 monthly observations; selection uses 980 rows across 20 validation quarters. Winners are refitted on 14,455 eligible train+validation monthly rows and frozen for 2,156 rows across 44 historical evaluation quarters.
+
+## Best validation candidate in each feature group
+
+| Family | Group | Candidate | Precision@5 | Log loss |
+|---|---|---|---:|---:|
+| logistic_regression | A | lr_A_C0.01 | 52.00% | 0.692663 |
+| logistic_regression | B | lr_B_C0.01 | 63.00% | 0.692023 |
+| logistic_regression | C | lr_C_C0.01 | 58.00% | 0.692393 |
+| xgboost | A | xgb_A_d3_n100_lr0.03 | 57.00% | 0.695911 |
+| xgboost | B | xgb_B_d3_n200_lr0.03 | 61.00% | 0.695926 |
+| xgboost | C | xgb_C_d3_n200_lr0.05 | 60.00% | 0.696942 |
+
+Selection maximizes quarterly top-five hits, then minimizes validation log loss; remaining exact ties sort by candidate identifier. All 36 results are retained.
+
+- logistic_regression: lr_B_C0.01, group B; parameters: `{"C": 0.01, "class_weight": null, "fit_intercept": true, "l1_ratio": 0.0, "max_iter": 5000, "random_state": 42, "solver": "lbfgs", "tol": 1e-06}`.
+- xgboost: xgb_B_d3_n200_lr0.03, group B; parameters: `{"colsample_bytree": 0.8, "device": "cpu", "eval_metric": "logloss", "gamma": 0.0, "importance_type": "gain", "learning_rate": 0.03, "max_bin": 256, "max_depth": 3, "min_child_weight": 10, "n_estimators": 200, "n_jobs": 1, "objective": "binary:logistic", "random_state": 42, "reg_alpha": 0.0, "reg_lambda": 5.0, "scale_pos_weight": 1.0, "subsample": 0.8, "tree_method": "hist", "verbosity": 0}`.
+
+## Classification and ranking
+
+| Partition | Model | Pooled AUC | Within-quarter AUC | Accuracy | Log loss | Brier | Precision@5 | Within-quarter Spearman |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| validation | logistic_regression | 0.5294 | 0.5276 | 51.73% | 0.6920 | 0.2494 | 63.00% | 0.0694 |
+| validation | xgboost | 0.5012 | 0.5136 | 49.39% | 0.6959 | 0.2513 | 61.00% | 0.0462 |
+| historical_evaluation | logistic_regression | 0.4983 | 0.5339 | 49.54% | 0.6973 | 0.2520 | 48.18% | 0.0587 |
+| historical_evaluation | xgboost | 0.5010 | 0.5236 | 49.44% | 0.6979 | 0.2524 | 47.73% | 0.0329 |
+
+Accuracy, precision, recall and F1 use a fixed threshold of 0.5. Full metrics, TN/FP/FN/TP and undefined-quarter counts are in classification_metrics.csv. Quarterly AUC excludes single-class quarters; quarterly Spearman excludes constant scores or outcomes. Their actual dates are retained as missing values in quarterly_classification_metrics.csv. Pooled AUC includes between-date probability changes and is distinct from within-quarter ranking quality.
+
+## Monthly-frequency investment metrics
+
+| Strategy | Cost bps | CAGR | Volatility | Sharpe | Sortino | Max drawdown | Final $100 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Momentum | 0 | 13.62% | 21.22% | 0.618 | 1.014 | -25.24% | $407.42 |
+| Momentum | 10 | 13.31% | 21.21% | 0.606 | 0.990 | -25.55% | $395.44 |
+| Momentum | 25 | 12.85% | 21.20% | 0.587 | 0.955 | -26.02% | $378.11 |
+| Logistic Regression | 0 | 16.35% | 18.84% | 0.799 | 1.350 | -22.09% | $529.10 |
+| Logistic Regression | 10 | 16.08% | 18.84% | 0.787 | 1.325 | -22.09% | $515.80 |
+| Logistic Regression | 25 | 15.68% | 18.83% | 0.769 | 1.289 | -22.09% | $496.47 |
+| XGBoost | 0 | 12.38% | 21.35% | 0.565 | 0.950 | -34.86% | $361.23 |
+| XGBoost | 10 | 12.10% | 21.35% | 0.553 | 0.927 | -34.98% | $351.14 |
+| XGBoost | 25 | 11.66% | 21.35% | 0.535 | 0.893 | -35.16% | $336.53 |
+| Equal-weight 49 | 0 | 11.57% | 16.57% | 0.631 | 0.985 | -25.64% | $333.39 |
+| Equal-weight 49 | 10 | 11.54% | 16.57% | 0.630 | 0.982 | -25.64% | $332.61 |
+| Equal-weight 49 | 25 | 11.51% | 16.57% | 0.628 | 0.979 | -25.64% | $331.44 |
+| Broad market | 0 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+| Broad market | 10 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+| Broad market | 25 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+
+## Research questions
+
+- Logistic Regression evaluation Precision@5 is 48.18%, versus momentum 45.91% (difference +2.27 percentage points). Validation group A→B changes best Precision@5 by +11.00 points; B→C changes it by -5.00 points. Each group has its own small prescribed parameter search, so this is a best-per-group comparison.
+- Logistic Regression gross CAGR 16.35%, volatility 18.84%, Sharpe 0.799, average quarterly turnover 57.81%; momentum counterparts are 13.62%, 21.22%, 0.618 and 67.82%.
+- XGBoost evaluation Precision@5 is 47.73%, versus momentum 45.91% (difference +1.82 percentage points). Validation group A→B changes best Precision@5 by +4.00 points; B→C changes it by -1.00 points. Each group has its own small prescribed parameter search, so this is a best-per-group comparison.
+- XGBoost gross CAGR 12.38%, volatility 21.35%, Sharpe 0.565, average quarterly turnover 64.34%; momentum counterparts are 13.62%, 21.22%, 0.618 and 67.82%.
+- XGBoost minus Logistic Regression: evaluation Precision@5 difference -0.45 points and gross CAGR difference -3.97 points. Higher hit rates need not imply higher wealth: return magnitudes, timing and turnover also matter. These finite-sample differences are not significance claims.
+- Logistic Regression CAGR at 0/10/25 bps: 16.35% / 16.08% / 15.68%.
+- XGBoost CAGR at 0/10/25 bps: 12.38% / 12.10% / 11.66%.
+
+## Probability reliability
+
+- validation, logistic_regression: mean probability 0.516, observed positive fraction 0.516, 10-bin ECE 0.0105. Mean predicted-class confidence is 0.86 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- validation, xgboost: mean probability 0.522, observed positive fraction 0.516, 10-bin ECE 0.0438. Mean predicted-class confidence is 4.38 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- historical_evaluation, logistic_regression: mean probability 0.506, observed positive fraction 0.463, 10-bin ECE 0.0422. Mean predicted-class confidence is 3.31 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- historical_evaluation, xgboost: mean probability 0.508, observed positive fraction 0.463, 10-bin ECE 0.0450. Mean predicted-class confidence is 3.74 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+
+Reliability is not uniform across probability bins. Counts are saved in calibration_bins.csv; sparse bins and clustered financial observations make these estimates uncertain. No probability calibrator or optimized threshold was fitted.
+
+## Interpretation of features
+
+Logistic numerical coefficients multiply standardized features (one development-sample SD); categorical effects are one-hot log-odds terms relative to the common intercept with all categories retained under L2. Positive coefficients increase predicted log-odds and negative coefficients decrease them, conditional on the other inputs. They are not causal effects.
+
+Shared market-context variables add the same logit offset to all industries at a date in an additive Logistic Regression model with fixed coefficients. They cannot directly reorder those industries, although they change probability levels. Refitting a different feature group can change the other coefficients and thus rankings. XGBoost may learn context-by-industry-feature interactions that alter relative rankings.
+
+- logistic_numeric_coefficient: numeric__momentum_12_1=0.12442; numeric__volatility_63d=0.09758; numeric__momentum_6m=-0.08096; numeric__momentum_1m=0.07251; numeric__volatility_ratio_21_252=-0.07226.
+- logistic_industry_coefficient: industry__industry_Gold=-0.23205; industry__industry_Other=-0.17395; industry__industry_Fin=0.11498; industry__industry_Cnstr=-0.11240; industry__industry_ElcEq=0.11130.
+- xgboost_raw_aggregated_gain: industry=0.79458; momentum_12_1=0.03575; beta_252d=0.03209; drawdown_252d=0.02950; volatility_ratio_21_252=0.02839.
+- validation_permutation: volatility_63d=-0.00272; momentum_6m=0.00089; drawdown_252d=0.00086; industry=0.00081; volatility_ratio_21_252=0.00037.
+
+XGBoost gain is normalized across encoded inputs; industry dummy gains are summed as a descriptive group contribution. Validation permutation uses the training-only selected XGBoost, five repetitions, seed 42. Industry-varying features are shuffled within quarters; shared context values are permuted across whole quarters. Its importance is log-loss increase (also records Precision@5 decline). Correlated predictors and this small selection-used validation sample limit interpretation. No importance result changed features or models.
+
+## Portfolio accounting and cash-start reconciliation
+
+All portfolios use the original backtest.run_backtest engine with additional decision-date allocations. Core buy_and_hold, one_way_turnover, apply_cost and investment_metrics functions are reused. All four active strategies begin from cash in January 2015, initially incurring turnover=1; the market remains an uncharged published benchmark. The selected stocks start at 20% each and drift for three months without monthly rebalancing.
+
+Gross baseline returns exactly reconcile to Task 2. Subsequent costs also match; only the initial January 2015 cost differs from Task 2's continuous-history portfolios. The terminal wealth ratio is (1−c)/(1−c*T_old_first). baseline_reconciliation.csv verifies this for all cost rates. Momentum's previously reported 67.36% average turnover belongs to continuous-history accounting; cash-start turnover is shown above. Prior files are not overwritten.
+
+One-way turnover is half absolute changes in risky weights plus cash; fee=c*T is charged before first-month return, net=(1−fee)*(1+gross)−1. Rates apply once to one-way turnover, not separately to both sides. This is an illustrative proportional-cost approximation. Monthly volatility and Sharpe use sample standard deviations and sqrt(12); Sharpe uses matched RF excess returns. Sortino uses the RMS of negative RF excess returns over all observations and sqrt(12). CAGR compounds wealth; maximum drawdown includes initial wealth. Quarterly-frequency comparisons are also provided.
+
+## Limitations
+
+Only 20 validation quarters support selection among 36 candidates; small differences and multiple comparisons can overfit validation. Monthly training targets overlap and industries share shocks, so rows are not independent. Fixed models do not retrain during evaluation. 2015–2025 was already inspected for baseline results and is historical evaluation, not a pristine holdout. The revised French portfolios are research portfolios, not directly tradable ETFs; historical publication timestamps are unverified. Training and validation labels through December 2014 are assumed usable before January 2015, under the same month-end availability assumption. Transaction costs, capacity and timing are not empirical execution guarantees. No causal, significance or future-performance claim is made. No risk model, macro data, optimizer, calibration, new predictor or periodic refitting was added.
+# Task 5: industry volatility forecasts
+
+Validation-selected preferred approach: **xgb_A_d2_n100_lr0.03**.
+
+Twenty fitted candidates (four HAR-style and sixteen XGBoost), plus two fixed persistence baselines. Candidates fit 11,613 monthly training rows; validation uses 980 rows over 20 quarters. Selected models refit 14,455 eligible monthly train-plus-validation rows, then remain fixed over 44 evaluation quarters (2,156 rows per approach).
+
+## Selection and validation
+
+| model | mae | rmse | mae_percentage_points | rmse_percentage_points |
+| --- | --- | --- | --- | --- |
+| xgb_A_d2_n100_lr0.03 | 0.05081 | 0.07337 | 5.08082 | 7.33692 |
+| xgb_A_d2_n100_lr0.05 | 0.05119 | 0.07378 | 5.11939 | 7.37755 |
+| xgb_A_d2_n200_lr0.03 | 0.05130 | 0.07385 | 5.12995 | 7.38499 |
+| xgb_A_d3_n100_lr0.03 | 0.05156 | 0.07402 | 5.15553 | 7.40151 |
+| xgb_A_d2_n200_lr0.05 | 0.05157 | 0.07410 | 5.15718 | 7.40998 |
+| xgb_B_d3_n100_lr0.03 | 0.05191 | 0.07528 | 5.19122 | 7.52819 |
+| har_ridge_10 | 0.05208 | 0.07432 | 5.20784 | 7.43183 |
+| har_ridge_1 | 0.05208 | 0.07432 | 5.20820 | 7.43205 |
+| har_ridge_0.1 | 0.05208 | 0.07432 | 5.20824 | 7.43207 |
+| har_ols | 0.05208 | 0.07432 | 5.20824 | 7.43207 |
+| xgb_B_d2_n100_lr0.03 | 0.05227 | 0.07562 | 5.22745 | 7.56176 |
+| xgb_B_d2_n100_lr0.05 | 0.05229 | 0.07617 | 5.22887 | 7.61743 |
+| xgb_A_d3_n100_lr0.05 | 0.05231 | 0.07458 | 5.23074 | 7.45793 |
+| xgb_A_d3_n200_lr0.03 | 0.05239 | 0.07468 | 5.23868 | 7.46806 |
+| xgb_B_d2_n200_lr0.03 | 0.05239 | 0.07592 | 5.23950 | 7.59172 |
+| xgb_A_d3_n200_lr0.05 | 0.05286 | 0.07505 | 5.28553 | 7.50502 |
+| xgb_B_d3_n100_lr0.05 | 0.05383 | 0.07733 | 5.38340 | 7.73331 |
+| xgb_B_d3_n200_lr0.03 | 0.05474 | 0.07821 | 5.47397 | 7.82061 |
+| xgb_B_d2_n200_lr0.05 | 0.05518 | 0.07856 | 5.51772 | 7.85553 |
+| persistence_63d | 0.05986 | 0.08570 | 5.98557 | 8.57048 |
+| xgb_B_d3_n200_lr0.05 | 0.06041 | 0.08511 | 6.04096 | 8.51143 |
+| persistence_252d | 0.06694 | 0.09105 | 6.69383 | 9.10497 |
+
+Selection minimizes original-scale MAE, then RMSE, then identifier. Decisions and model hashes are recorded before historical evaluation. No evaluation outcome changes the selected approach.
+
+Selected configurations: [{"id": "persistence_63d", "family": "persistence", "features": ["volatility_63d"], "parameters": {}}, {"id": "persistence_252d", "family": "persistence", "features": ["volatility_252d"], "parameters": {}}, {"id": "har_ridge_10", "family": "har", "features": ["volatility_21d", "volatility_63d", "volatility_252d"], "parameters": {"alpha": 10.0}, "ridge": true}, {"id": "xgb_A_d2_n100_lr0.03", "family": "xgboost", "group": "A", "features": ["volatility_21d", "volatility_63d", "volatility_252d"], "parameters": {"objective": "reg:squarederror", "random_state": 42, "max_depth": 2, "n_estimators": 100, "learning_rate": 0.03, "min_child_weight": 10, "subsample": 0.8, "colsample_bytree": 0.8, "reg_lambda": 5.0, "reg_alpha": 0.0, "gamma": 0.0, "tree_method": "hist", "device": "cpu", "n_jobs": 1, "max_bin": 256, "verbosity": 0}}]
+
+## Forecast errors
+
+| partition | model | mae | rmse | mae_percentage_points | rmse_percentage_points | r_squared | mean_prediction_error | median_absolute_error | mean_quarterly_spearman | pooled_pearson | qlike |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| validation | xgb_A_d2_n100_lr0.03 | 0.05081 | 0.07337 | 5.08082 | 7.33692 | 0.38335 | -0.00270 | 0.03380 | 0.86077 | 0.62140 | 0.23364 |
+| validation | har_ridge_10 | 0.05208 | 0.07432 | 5.20784 | 7.43183 | 0.36729 | -0.00236 | 0.03550 | 0.85589 | 0.61866 | 0.24314 |
+| validation | persistence_63d | 0.05986 | 0.08570 | 5.98557 | 8.57048 | 0.15856 | 0.00113 | 0.04130 | 0.84169 | 0.57955 | 0.32704 |
+| validation | persistence_252d | 0.06694 | 0.09105 | 6.69383 | 9.10497 | 0.05034 | 0.02426 | 0.04692 | 0.86354 | 0.54260 | 0.26648 |
+| historical_evaluation | persistence_63d | 0.06788 | 0.11013 | 6.78763 | 11.01257 | 0.17948 | -0.00114 | 0.04274 | 0.79824 | 0.58735 | 0.61445 |
+| historical_evaluation | persistence_252d | 0.07199 | 0.10973 | 7.19888 | 10.97286 | 0.18539 | 0.00389 | 0.04801 | 0.82030 | 0.53511 | 0.44516 |
+| historical_evaluation | har_ridge_10 | 0.05796 | 0.09916 | 5.79571 | 9.91642 | 0.33470 | -0.01182 | 0.03621 | 0.82400 | 0.60130 | 0.50862 |
+| historical_evaluation | xgb_A_d2_n100_lr0.03 | 0.05862 | 0.09925 | 5.86210 | 9.92539 | 0.33349 | -0.01489 | 0.03655 | 0.82442 | 0.59387 | 0.45581 |
+
+Error is forecast minus actual; negative bias means underprediction. QLIKE uses strictly positive annualized variances: ratio = actual² / forecast²; loss = ratio − log(ratio) − 1. MAE 0.05 means five percentage points. Undefined quarterly Spearman correlations are excluded from their mean and counted in regression_metrics.csv; none occur for full quarterly evaluation universes in this run.
+
+## Risk-ranking diagnostics
+
+| model | spearman | least_overlap | most_overlap | predicted_least_actual_volatility | predicted_most_actual_volatility |
+| --- | --- | --- | --- | --- | --- |
+| har_ridge_10 | 0.82400 | 2.50000 | 3.72727 | 0.15686 | 0.38338 |
+| persistence_252d | 0.82030 | 2.56818 | 3.52273 | 0.15699 | 0.38129 |
+| persistence_63d | 0.79824 | 2.54545 | 3.68182 | 0.15632 | 0.38251 |
+| xgb_A_d2_n100_lr0.03 | 0.82442 | 2.54545 | 3.68182 | 0.15605 | 0.38157 |
+
+Ranks ascend from least to most volatile; ties resolve by industry identifier. Overlap counts range from zero to five. Average actual volatility in predicted bottom/top five is reported above. These are diagnostics, not investment strategies.
+
+## Predefined stress periods
+
+| model | period | mae_percentage_points | mean_prediction_error | underprediction_fraction |
+| --- | --- | --- | --- | --- |
+| har_ridge_10 | 2022 decline | 5.96739 | -0.04693 | 0.75000 |
+| har_ridge_10 | COVID 2020Q1 | 48.58771 | -0.48588 | 1.00000 |
+| har_ridge_10 | Remaining quarters | 4.68088 | 0.00394 | 0.39403 |
+| persistence_252d | 2022 decline | 6.31984 | -0.05356 | 0.79592 |
+| persistence_252d | COVID 2020Q1 | 45.54779 | -0.45548 | 1.00000 |
+| persistence_252d | Remaining quarters | 6.30573 | 0.02156 | 0.36421 |
+| persistence_63d | 2022 decline | 5.94474 | -0.02252 | 0.68878 |
+| persistence_63d | COVID 2020Q1 | 49.05469 | -0.49055 | 1.00000 |
+| persistence_63d | Remaining quarters | 5.79031 | 0.01360 | 0.40450 |
+| xgb_A_d2_n100_lr0.03 | 2022 decline | 6.35284 | -0.05168 | 0.76531 |
+| xgb_A_d2_n100_lr0.03 | COVID 2020Q1 | 47.76534 | -0.47765 | 1.00000 |
+| xgb_A_d2_n100_lr0.03 | Remaining quarters | 4.73733 | 0.00075 | 0.39560 |
+
+COVID uses outcomes in 2020 Q1, 2022 decline includes all four 2022 quarters, and remaining covers 39 quarters. Negative mean errors show underprediction in the corresponding period, not proof that every quarter or industry is underestimated. realized_quantile_metrics.csv reports pooled actual-volatility quintiles as an evaluation-only descriptive diagnostic; these bins never enter model selection.
+
+## Interpretation and research questions
+
+Volatility clustering makes lagged volatility informative: persistent risk levels and cross-industry differences can be forecast even when relative return outperformance is difficult. Compare the positive volatility ranking correlations with Task 4 LR within-quarter outperformance Spearman 0.0587; these targets differ, and regression losses cannot be compared numerically with AUC or classification accuracy.
+
+HAR improves validation MAE to 5.208 percentage points versus recent persistence 5.986 and long-term persistence 6.694. XGBoost improves validation MAE further to 5.081 points. In historical evaluation HAR has MAE 5.796 versus XGBoost 5.862, recent persistence 6.788 and long-term persistence 7.199. HAR therefore slightly beats XGBoost historically; the validation-selected XGBoost remains preferred. Long-term persistence has the lowest historical QLIKE (0.4452), showing that MAE selection does not guarantee best variance loss. All approaches underestimate every industry during COVID Q1; preferred XGBoost mean bias is −47.77 points then and −5.17 points during 2022. Its ranking Spearman is 0.8244 overall, but top/bottom-five overlaps average only 3.68/2.55 industries. These results support useful but imperfect relative-risk forecasts, not dependable protection against unexpected shocks.
+
+Best XGBoost configurations by feature set: | group | model | mae | rmse |
+| --- | --- | --- | --- |
+| A | xgb_A_d2_n100_lr0.03 | 0.05081 | 0.07337 |
+| B | xgb_B_d3_n100_lr0.03 | 0.05191 | 0.07528 |
+
+The three-volatility configuration wins validation; additional risk features do not improve best validation MAE. The difference is small and not a significance claim. High cross-sectional rank correlation supports relative-risk diagnostics but does not ensure accurate stress forecasts or exact five-industry selections.
+
+Use xgb_A_d2_n100_lr0.03 as the subsequent risk forecasting input because it won validation, with stress-underprediction limitations retained. preferred_risk_forecasts.csv contains only keys, selected model identifier, forecasts and forecast ranks. Its 2,156 unique keys match frozen Logistic Regression opportunity predictions; no combined investment policy is implemented.
+
+## HAR adaptation and log transformation
+
+HAR uses log historical 21/63/252-day volatility to predict log next-three-calendar-month volatility. This is a HAR-style adaptation, not an exact original HAR-RV replication. Ridge standardizes log predictors using permitted development rows only. OLS uses unstandardized logs. Exponentiating a log forecast does not generally estimate conditional arithmetic mean volatility; no smearing correction is applied. All nonpositive or nonfinite log inputs, targets, forecasts and QLIKE variances fail explicitly without silent replacement.
+
+## Interpretation of coefficients
+
+| model | kind | feature | value |
+| --- | --- | --- | --- |
+| har_ridge_10 | unstandardized_log_coefficient | intercept | -0.25146 |
+| har_ridge_10 | unstandardized_log_coefficient | volatility_21d | 0.31266 |
+| har_ridge_10 | unstandardized_log_coefficient | volatility_63d | 0.21138 |
+| har_ridge_10 | unstandardized_log_coefficient | volatility_252d | 0.32210 |
+| xgb_A_d2_n100_lr0.03 | encoded_gain | numeric__volatility_21d | 0.30649 |
+| xgb_A_d2_n100_lr0.03 | encoded_gain | numeric__volatility_63d | 0.42386 |
+| xgb_A_d2_n100_lr0.03 | encoded_gain | numeric__volatility_252d | 0.26965 |
+
+HAR slopes are converted back to original log-predictor units; intercept is reported separately. Positive slopes raise forecast log volatility conditional on other inputs. XGBoost gain is descriptive split importance. Neither implies causation; correlated lookbacks complicate interpretation.
+
+## Three historical examples
+
+| decision_date | industry | model | volatility_21d | volatility_63d | volatility_252d | predicted_volatility | actual_volatility | prediction_error |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2014-12-31 | Banks | persistence_63d | 0.18253 | 0.16625 | 0.14345 | 0.16625 | 0.18831 | -0.02206 |
+| 2014-12-31 | Banks | persistence_252d | 0.18253 | 0.16625 | 0.14345 | 0.14345 | 0.18831 | -0.04486 |
+| 2014-12-31 | Banks | har_ridge_10 | 0.18253 | 0.16625 | 0.14345 | 0.16730 | 0.18831 | -0.02101 |
+| 2014-12-31 | Banks | xgb_A_d2_n100_lr0.03 | 0.18253 | 0.16625 | 0.14345 | 0.16408 | 0.18831 | -0.02423 |
+| 2019-12-31 | Oil | persistence_63d | 0.16033 | 0.19557 | 0.20552 | 0.19557 | 0.82240 | -0.62684 |
+| 2019-12-31 | Oil | persistence_252d | 0.16033 | 0.19557 | 0.20552 | 0.20552 | 0.82240 | -0.61689 |
+| 2019-12-31 | Oil | har_ridge_10 | 0.16033 | 0.19557 | 0.20552 | 0.18668 | 0.82240 | -0.63573 |
+| 2019-12-31 | Oil | xgb_A_d2_n100_lr0.03 | 0.16033 | 0.19557 | 0.20552 | 0.18484 | 0.82240 | -0.63757 |
+| 2021-12-31 | Softw | persistence_63d | 0.25121 | 0.21408 | 0.19725 | 0.21408 | 0.35924 | -0.14516 |
+| 2021-12-31 | Softw | persistence_252d | 0.25121 | 0.21408 | 0.19725 | 0.19725 | 0.35924 | -0.16199 |
+| 2021-12-31 | Softw | har_ridge_10 | 0.25121 | 0.21408 | 0.19725 | 0.21609 | 0.35924 | -0.14315 |
+| 2021-12-31 | Softw | xgb_A_d2_n100_lr0.03 | 0.25121 | 0.21408 | 0.19725 | 0.22094 | 0.35924 | -0.13830 |
+
+Examples (Banks at December 2014, Oil at December 2019, Softw at December 2021) and representative series were fixed before model fitting. All eight available risk inputs are retained in worked_examples.csv.
+
+## Limitations
+
+Only 20 validation quarters support selection among 22 approaches. Monthly target windows overlap and industries share shocks. Models remain fixed across 11 years. The 2015–2025 period has been inspected previously and is historical evaluation, not an untouched holdout. French research portfolios are revised and historical publication-time availability is unverified. Exponentiation and MAE selection do not target conditional mean variance or stress-tail accuracy. No forecast interval, significance, causal or live investment-performance claim is made. No additional predictors, macro variables, GARCH, covariance, optimization or portfolio backtest is added. Frozen opportunity models remain unchanged.
+# Task 6: risk-aware prospect selection
+
+Shared validation-selected risk weight: **0.75**. This is a multi-criteria percentile-ranking heuristic, not expected return, a Sharpe forecast or mean-variance optimization.
+
+Strategy mapping: {'A': 'A Momentum', 'B': 'B LR probability', 'C': 'C Momentum + historical risk', 'D': 'D LR + historical risk', 'E': 'E Momentum + forecast risk', 'F': 'F LR + forecast risk', 'equal_weight': 'Equal-weight 49', 'market': 'Market'}
+
+## Alignment and timing
+
+Validation has 980 aligned rows across 20 quarters; historical evaluation has 2,156 rows across 44 quarters, with 49 unique industries each. Saved training-only Logistic Regression was used for validation. The already-selected XGBoost configuration was reconstructed on 11,613 training-only rows to verify its saved validation predictions; no hyperparameter search was repeated. Final pipelines and earlier artifacts are unchanged. All decisions use only momentum, LR probability, historical volatility and forecast volatility. Outcomes are joined after scoring.
+
+## Validation risk-weight choice
+
+| risk_weight | strategy | sharpe_ratio | cagr | annualized_volatility |
+| --- | --- | --- | --- | --- |
+| 0.00000 | C | 0.92335 | 0.14021 | 0.15540 |
+| 0.00000 | D | 1.03929 | 0.22786 | 0.22294 |
+| 0.00000 | E | 0.92335 | 0.14021 | 0.15540 |
+| 0.00000 | F | 1.03929 | 0.22786 | 0.22294 |
+| 0.10000 | C | 0.93521 | 0.14404 | 0.15741 |
+| 0.10000 | D | 1.06036 | 0.22724 | 0.21685 |
+| 0.10000 | E | 1.03391 | 0.15576 | 0.15143 |
+| 0.10000 | F | 1.09519 | 0.23634 | 0.21683 |
+| 0.25000 | C | 1.05869 | 0.13464 | 0.12709 |
+| 0.25000 | D | 1.08403 | 0.20009 | 0.18490 |
+| 0.25000 | E | 1.03983 | 0.13303 | 0.12808 |
+| 0.25000 | F | 1.08242 | 0.18946 | 0.17532 |
+| 0.50000 | C | 1.31083 | 0.15416 | 0.11463 |
+| 0.50000 | D | 1.32883 | 0.18130 | 0.13244 |
+| 0.50000 | E | 1.33638 | 0.15780 | 0.11485 |
+| 0.50000 | F | 1.49108 | 0.19744 | 0.12675 |
+| 0.75000 | C | 1.59841 | 0.18062 | 0.10789 |
+| 0.75000 | D | 1.72321 | 0.19584 | 0.10760 |
+| 0.75000 | E | 1.52446 | 0.16821 | 0.10597 |
+| 0.75000 | F | 1.75149 | 0.19323 | 0.10439 |
+
+| risk_weight | mean_25bps_monthly_sharpe |
+| --- | --- |
+| 0.00000 | 0.98132 |
+| 0.10000 | 1.03116 |
+| 0.25000 | 1.06624 |
+| 0.50000 | 1.36678 |
+| 0.75000 | 1.64939 |
+
+The zero-weight result is a reference, not a selection candidate. Positive candidates were 0.10, 0.25, 0.50 and 0.75. Maximize mean C–F net monthly Sharpe at 25 bps, then prefer smaller lambda for exact ties. The weight was locked before this task’s historical evaluation. No historical sensitivity tuning was performed.
+
+## Historical portfolio results
+
+| strategy | cost_bps | cagr | annualized_volatility | sharpe_ratio | sortino_ratio | maximum_drawdown | final_wealth_100 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 0 | 0.13621 | 0.21219 | 0.61849 | 1.01396 | -0.25237 | 407.42209 |
+| A | 10 | 0.13313 | 0.21210 | 0.60578 | 0.99047 | -0.25551 | 395.43962 |
+| A | 25 | 0.12852 | 0.21197 | 0.58667 | 0.95538 | -0.26019 | 378.10781 |
+| B | 0 | 0.16353 | 0.18843 | 0.79922 | 1.34982 | -0.22089 | 529.09613 |
+| B | 10 | 0.16084 | 0.18837 | 0.78701 | 1.32523 | -0.22089 | 515.80392 |
+| B | 25 | 0.15681 | 0.18829 | 0.76864 | 1.28851 | -0.22089 | 496.47370 |
+| C | 0 | 0.09074 | 0.13454 | 0.57164 | 0.92986 | -0.16668 | 259.98338 |
+| C | 10 | 0.08815 | 0.13444 | 0.55418 | 0.89751 | -0.16771 | 253.26824 |
+| C | 25 | 0.08427 | 0.13432 | 0.52787 | 0.84930 | -0.16924 | 243.51112 |
+| D | 0 | 0.10694 | 0.13802 | 0.66751 | 1.09454 | -0.20781 | 305.76406 |
+| D | 10 | 0.10431 | 0.13801 | 0.65022 | 1.06207 | -0.20781 | 297.85211 |
+| D | 25 | 0.10037 | 0.13801 | 0.62421 | 1.01365 | -0.20781 | 286.35671 |
+| E | 0 | 0.08293 | 0.12738 | 0.53941 | 0.85766 | -0.19561 | 240.22052 |
+| E | 10 | 0.08086 | 0.12730 | 0.52462 | 0.83144 | -0.19561 | 235.22209 |
+| E | 25 | 0.07777 | 0.12719 | 0.50236 | 0.79227 | -0.19561 | 227.91354 |
+| F | 0 | 0.10202 | 0.12863 | 0.67071 | 1.10741 | -0.19171 | 291.12719 |
+| F | 10 | 0.09993 | 0.12859 | 0.65610 | 1.07961 | -0.19171 | 285.11184 |
+| F | 25 | 0.09680 | 0.12854 | 0.63411 | 1.03809 | -0.19171 | 276.31502 |
+| equal_weight | 0 | 0.11568 | 0.16570 | 0.63106 | 0.98483 | -0.25639 | 333.38694 |
+| equal_weight | 10 | 0.11545 | 0.16571 | 0.62974 | 0.98249 | -0.25641 | 332.60885 |
+| equal_weight | 25 | 0.11509 | 0.16573 | 0.62775 | 0.97898 | -0.25644 | 331.44446 |
+| market | 0 | 0.13315 | 0.15544 | 0.76412 | 1.19637 | -0.24845 | 395.52150 |
+| market | 10 | 0.13315 | 0.15544 | 0.76412 | 1.19637 | -0.24845 | 395.52150 |
+| market | 25 | 0.13315 | 0.15544 | 0.76412 | 1.19637 | -0.24845 | 395.52150 |
+
+| strategy | precision_at_5 | quarterly_market_outperformance | average_quarterly_excess_return | average_quarterly_turnover | shortlist_overlap | predicted_industry_volatility | realized_industry_volatility |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 0.45909 | 0.47727 | 0.00317 | 0.67820 | 1.65116 | 0.23946 | 0.27659 |
+| B | 0.48182 | 0.50000 | 0.00777 | 0.57807 | 2.20930 | 0.24393 | 0.26408 |
+| C | 0.41818 | 0.40909 | -0.01101 | 0.59454 | 2.09302 | 0.15906 | 0.16059 |
+| D | 0.45000 | 0.40909 | -0.00686 | 0.59563 | 2.09302 | 0.15862 | 0.16553 |
+| E | 0.41818 | 0.36364 | -0.01274 | 0.47775 | 2.69767 | 0.15583 | 0.15730 |
+| F | 0.44091 | 0.43182 | -0.00823 | 0.47438 | 2.72093 | 0.15697 | 0.16188 |
+| equal_weight | nan | 0.34091 | -0.00354 | 0.05309 | nan | nan | nan |
+| market | nan | 0.00000 | 0.00000 | nan | nan | nan | nan |
+
+All quantities are decimals except ratios, overlap counts and dollar wealth. Portfolio volatility is computed from monthly portfolio returns; average individual-industry volatility is a distinct quantity, not a portfolio risk estimate. Quarterly excess return above uses the broad market; RF-relative excess is separately saved. Precision@5 is gross individual outperformance. These shortlist metrics are undefined for the 49-industry and market benchmarks and remain blank.
+
+## Incremental decision value of forecast risk
+
+| comparison | cost_bps | cagr | annualized_volatility | sharpe_ratio | average_quarterly_turnover |
+| --- | --- | --- | --- | --- | --- |
+| E minus C | 0 | -0.00781 | -0.00716 | -0.03223 | -0.11678 |
+| E minus C | 10 | -0.00729 | -0.00715 | -0.02956 | -0.11678 |
+| E minus C | 25 | -0.00651 | -0.00713 | -0.02551 | -0.11678 |
+| F minus D | 0 | -0.00493 | -0.00939 | 0.00321 | -0.12124 |
+| F minus D | 10 | -0.00438 | -0.00942 | 0.00588 | -0.12124 |
+| F minus D | 25 | -0.00357 | -0.00946 | 0.00990 | -0.12124 |
+
+The paired E−C and F−D differences isolate forecast versus historical risk with the same opportunity signal and lambda. These are retrospective comparisons, not new strategy-selection rules. No final strategy is selected by its historical winner.
+
+## Research interpretation
+
+C versus A: portfolio volatility changes by -7.77 pp, CAGR by -4.55 pp, Sharpe by -0.047, and quarterly turnover by -8.37 pp. A negative CAGR difference is return sacrificed; positive means no realized return sacrifice in this sample.
+
+D versus B: portfolio volatility changes by -5.04 pp, CAGR by -5.66 pp, Sharpe by -0.132, and quarterly turnover by +1.76 pp. A negative CAGR difference is return sacrificed; positive means no realized return sacrifice in this sample.
+
+E versus A: portfolio volatility changes by -8.48 pp, CAGR by -5.33 pp, Sharpe by -0.079, and quarterly turnover by -20.04 pp. A negative CAGR difference is return sacrificed; positive means no realized return sacrifice in this sample.
+
+F versus B: portfolio volatility changes by -5.98 pp, CAGR by -6.15 pp, Sharpe by -0.129, and quarterly turnover by -10.37 pp. A negative CAGR difference is return sacrificed; positive means no realized return sacrifice in this sample.
+
+## Financial stress
+
+| strategy | period | quarters | gross_return | net_return_25bps | mean_quarterly_market_excess |
+| --- | --- | --- | --- | --- | --- |
+| A | 2020Q1 | 1 | -0.23446 | -0.23599 | -0.03246 |
+| A | 2022 | 4 | -0.10970 | -0.11550 | 0.02765 |
+| A | remaining | 39 | 4.97778 | 4.59523 | 0.00158 |
+| B | 2020Q1 | 1 | -0.21818 | -0.21974 | -0.01618 |
+| B | 2022 | 4 | 0.16422 | 0.15823 | 0.09761 |
+| B | remaining | 39 | 4.81290 | 4.49369 | -0.00083 |
+| C | 2020Q1 | 1 | -0.14223 | -0.14352 | 0.05978 |
+| C | 2022 | 4 | -0.06897 | -0.07369 | 0.03532 |
+| C | remaining | 39 | 2.25543 | 2.06932 | -0.01757 |
+| D | 2020Q1 | 1 | -0.20198 | -0.20281 | 0.00002 |
+| D | 2022 | 4 | 0.03137 | 0.02769 | 0.06079 |
+| D | remaining | 39 | 2.71500 | 2.49527 | -0.01398 |
+| E | 2020Q1 | 1 | -0.19042 | -0.19083 | 0.01158 |
+| E | 2022 | 4 | -0.01999 | -0.02345 | 0.04766 |
+| E | remaining | 39 | 2.02775 | 1.88429 | -0.01956 |
+| F | 2020Q1 | 1 | -0.17870 | -0.17913 | 0.02330 |
+| F | 2022 | 4 | 0.03267 | 0.02848 | 0.06128 |
+| F | remaining | 39 | 2.43257 | 2.27291 | -0.01617 |
+| equal_weight | 2020Q1 | 1 | -0.25639 | -0.25644 | -0.05439 |
+| equal_weight | 2022 | 4 | -0.11627 | -0.11664 | 0.02412 |
+| equal_weight | remaining | 39 | 4.07318 | 4.04611 | -0.00508 |
+| market | 2020Q1 | 1 | -0.20200 | -0.20200 | 0.00000 |
+| market | 2022 | 4 | -0.19917 | -0.19917 | 0.00000 |
+| market | remaining | 39 | 5.18908 | 5.18908 | 0.00000 |
+
+COVID is 2020 Q1; the 2022 column compounds all four quarters. Remaining-quarter compounded return is a disconnected descriptive aggregate, not a continuous tradable holding period. Risk ranking can lower exposure to historically volatile industries but cannot foresee a common shock; Task 5 forecasts substantially underestimated COVID volatility.
+
+## Scoring and shortlist explanations
+
+For each quarter, average ranks handle input ties and (rank−1)/(49−1) normalizes them. Opportunity ranks ascend and volatility ranks descend. Combined score = (1−lambda)×opportunity percentile + lambda×risk attractiveness. Final ties resolve by ascending industry. At lambda 0 the ordering matches the relevant opportunity-only baseline. Every quarter selects five unique industries with 20% initial weights.
+
+### 2014-12-31 · strategy C
+
+Entered: Hshld, Smoke, Other, Food. Left: Clths, Guns, Hlth, Trans.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hshld | 0.09880 | 0.46543 | 0.11314 | 0.12223 | 0.75000 | 1.00000 | 0.93750 | entered |
+| Smoke | 0.07217 | 0.47855 | 0.13132 | 0.14464 | 0.64583 | 0.97917 | 0.89583 | entered |
+| Other | 0.08335 | 0.42114 | 0.13707 | 0.13652 | 0.68750 | 0.91667 | 0.85938 | entered |
+| Food | 0.05534 | 0.48122 | 0.13652 | 0.13814 | 0.56250 | 0.93750 | 0.84375 | entered |
+| Clths | 0.17258 | 0.49399 | 0.15710 | 0.16042 | 0.95833 | 0.72917 | 0.78646 | left |
+| Guns | 0.16540 | 0.52038 | 0.16244 | 0.17094 | 0.93750 | 0.66667 | 0.73438 | left |
+| Hlth | 0.14130 | 0.51211 | 0.17979 | 0.16040 | 0.91667 | 0.52083 | 0.61979 | left |
+| Trans | 0.17813 | 0.52411 | 0.19587 | 0.16301 | 1.00000 | 0.35417 | 0.51562 | left |
+
+### 2014-12-31 · strategy D
+
+Entered: Rtail, Smoke, Food, Beer, Hshld. Left: Guns, Hlth, LabEq, Trans, Ships.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rtail | 0.17642 | 0.48086 | 0.13380 | 0.13786 | 0.43750 | 0.95833 | 0.82812 | entered |
+| Smoke | 0.07217 | 0.47855 | 0.13132 | 0.14464 | 0.37500 | 0.97917 | 0.82812 | entered |
+| Food | 0.05534 | 0.48122 | 0.13652 | 0.13814 | 0.45833 | 0.93750 | 0.81771 | entered |
+| Beer | 0.06348 | 0.48558 | 0.14004 | 0.13947 | 0.52083 | 0.89583 | 0.80208 | entered |
+| Hshld | 0.09880 | 0.46543 | 0.11314 | 0.12223 | 0.20833 | 1.00000 | 0.80208 | entered |
+| Guns | 0.16540 | 0.52038 | 0.16244 | 0.17094 | 0.95833 | 0.66667 | 0.73958 | left |
+| Hlth | 0.14130 | 0.51211 | 0.17979 | 0.16040 | 0.93750 | 0.52083 | 0.62500 | left |
+| LabEq | 0.05462 | 0.50923 | 0.18405 | 0.16484 | 0.91667 | 0.47917 | 0.58854 | left |
+| Trans | 0.17813 | 0.52411 | 0.19587 | 0.16301 | 0.97917 | 0.35417 | 0.51042 | left |
+| Ships | -0.06400 | 0.54993 | 0.34127 | 0.26654 | 1.00000 | 0.04167 | 0.28125 | left |
+
+### 2014-12-31 · strategy E
+
+Entered: Hshld, Other, Food, Beer. Left: Hlth, Clths, Trans, Guns.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hshld | 0.09880 | 0.46543 | 0.11314 | 0.12223 | 0.75000 | 1.00000 | 0.93750 | entered |
+| Other | 0.08335 | 0.42114 | 0.13707 | 0.13652 | 0.68750 | 0.97917 | 0.90625 | entered |
+| Food | 0.05534 | 0.48122 | 0.13652 | 0.13814 | 0.56250 | 0.93750 | 0.84375 | entered |
+| Beer | 0.06348 | 0.48558 | 0.14004 | 0.13947 | 0.62500 | 0.89583 | 0.82812 | entered |
+| Hlth | 0.14130 | 0.51211 | 0.17979 | 0.16040 | 0.91667 | 0.64583 | 0.71354 | left |
+| Clths | 0.17258 | 0.49399 | 0.15710 | 0.16042 | 0.95833 | 0.61458 | 0.70052 | left |
+| Trans | 0.17813 | 0.52411 | 0.19587 | 0.16301 | 1.00000 | 0.58333 | 0.68750 | left |
+| Guns | 0.16540 | 0.52038 | 0.16244 | 0.17094 | 0.93750 | 0.39583 | 0.53125 | left |
+
+### 2014-12-31 · strategy F
+
+Entered: Rtail, Food, Beer, Hshld, Meals. Left: Hlth, Trans, LabEq, Guns, Ships.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rtail | 0.17642 | 0.48086 | 0.13380 | 0.13786 | 0.43750 | 0.95833 | 0.82812 | entered |
+| Food | 0.05534 | 0.48122 | 0.13652 | 0.13814 | 0.45833 | 0.93750 | 0.81771 | entered |
+| Beer | 0.06348 | 0.48558 | 0.14004 | 0.13947 | 0.52083 | 0.89583 | 0.80208 | entered |
+| Hshld | 0.09880 | 0.46543 | 0.11314 | 0.12223 | 0.20833 | 1.00000 | 0.80208 | entered |
+| Meals | 0.04997 | 0.48134 | 0.14122 | 0.14096 | 0.47917 | 0.87500 | 0.77604 | entered |
+| Hlth | 0.14130 | 0.51211 | 0.17979 | 0.16040 | 0.93750 | 0.64583 | 0.71875 | left |
+| Trans | 0.17813 | 0.52411 | 0.19587 | 0.16301 | 0.97917 | 0.58333 | 0.68229 | left |
+| LabEq | 0.05462 | 0.50923 | 0.18405 | 0.16484 | 0.91667 | 0.52083 | 0.61979 | left |
+| Guns | 0.16540 | 0.52038 | 0.16244 | 0.17094 | 0.95833 | 0.39583 | 0.53646 | left |
+| Ships | -0.06400 | 0.54993 | 0.34127 | 0.26654 | 1.00000 | 0.06250 | 0.29688 | left |
+
+### 2019-12-31 · strategy C
+
+Entered: Telcm, Food, Drugs, Util, Rtail. Left: RlEst, Chips, Autos, Gold, Toys.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Telcm | 0.09650 | 0.50026 | 0.09447 | 0.12069 | 0.60417 | 1.00000 | 0.90104 | entered |
+| Food | 0.08635 | 0.52766 | 0.09521 | 0.12300 | 0.54167 | 0.97917 | 0.86979 | entered |
+| Drugs | 0.10227 | 0.52484 | 0.10344 | 0.13300 | 0.64583 | 0.89583 | 0.83333 | entered |
+| Util | 0.06946 | 0.51413 | 0.09605 | 0.11607 | 0.43750 | 0.95833 | 0.82812 | entered |
+| Rtail | 0.06200 | 0.51907 | 0.10008 | 0.13462 | 0.41667 | 0.93750 | 0.80729 | entered |
+| RlEst | 0.17635 | 0.52864 | 0.14700 | 0.16367 | 0.95833 | 0.45833 | 0.58333 | left |
+| Chips | 0.32326 | 0.55773 | 0.15192 | 0.17855 | 1.00000 | 0.37500 | 0.53125 | left |
+| Autos | 0.16648 | 0.49458 | 0.17408 | 0.18058 | 0.91667 | 0.20833 | 0.38542 | left |
+| Gold | 0.17215 | 0.49927 | 0.19827 | 0.20448 | 0.93750 | 0.12500 | 0.32812 | left |
+| Toys | 0.18133 | 0.55718 | 0.29927 | 0.25421 | 0.97917 | 0.02083 | 0.26042 | left |
+
+### 2019-12-31 · strategy D
+
+Entered: Food, Meals, Telcm, Beer, Fin. Left: Guns, Chips, LabEq, ElcEq, Toys.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Food | 0.08635 | 0.52766 | 0.09521 | 0.12300 | 0.41667 | 0.97917 | 0.83854 | entered |
+| Meals | 0.02675 | 0.54596 | 0.10469 | 0.12069 | 0.70833 | 0.85417 | 0.81771 | entered |
+| Telcm | 0.09650 | 0.50026 | 0.09447 | 0.12069 | 0.14583 | 1.00000 | 0.78646 | entered |
+| Beer | 0.05351 | 0.53160 | 0.10447 | 0.13021 | 0.50000 | 0.87500 | 0.78125 | entered |
+| Fin | 0.11044 | 0.54906 | 0.11446 | 0.14151 | 0.81250 | 0.77083 | 0.78125 | entered |
+| Guns | 0.07990 | 0.57319 | 0.12592 | 0.14734 | 0.97917 | 0.64583 | 0.72917 | left |
+| Chips | 0.32326 | 0.55773 | 0.15192 | 0.17855 | 0.93750 | 0.37500 | 0.51562 | left |
+| LabEq | 0.07882 | 0.57399 | 0.15552 | 0.15679 | 1.00000 | 0.33333 | 0.50000 | left |
+| ElcEq | 0.14111 | 0.56486 | 0.15961 | 0.16628 | 0.95833 | 0.31250 | 0.47396 | left |
+| Toys | 0.18133 | 0.55718 | 0.29927 | 0.25421 | 0.91667 | 0.02083 | 0.24479 | left |
+
+### 2019-12-31 · strategy E
+
+Entered: Telcm, Util, Food, Hshld, Meals. Left: RlEst, Chips, Autos, Gold, Toys.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Telcm | 0.09650 | 0.50026 | 0.09447 | 0.12069 | 0.60417 | 0.96875 | 0.87760 | entered |
+| Util | 0.06946 | 0.51413 | 0.09605 | 0.11607 | 0.43750 | 1.00000 | 0.85938 | entered |
+| Food | 0.08635 | 0.52766 | 0.09521 | 0.12300 | 0.54167 | 0.93750 | 0.83854 | entered |
+| Hshld | 0.08941 | 0.54431 | 0.12496 | 0.13113 | 0.56250 | 0.87500 | 0.79688 | entered |
+| Meals | 0.02675 | 0.54596 | 0.10469 | 0.12069 | 0.25000 | 0.96875 | 0.78906 | entered |
+| RlEst | 0.17635 | 0.52864 | 0.14700 | 0.16367 | 0.95833 | 0.45833 | 0.58333 | left |
+| Chips | 0.32326 | 0.55773 | 0.15192 | 0.17855 | 1.00000 | 0.27083 | 0.45312 | left |
+| Autos | 0.16648 | 0.49458 | 0.17408 | 0.18058 | 0.91667 | 0.22917 | 0.40104 | left |
+| Gold | 0.17215 | 0.49927 | 0.19827 | 0.20448 | 0.93750 | 0.12500 | 0.32812 | left |
+| Toys | 0.18133 | 0.55718 | 0.29927 | 0.25421 | 0.97917 | 0.02083 | 0.26042 | left |
+
+### 2019-12-31 · strategy F
+
+Entered: Meals, Hshld, Beer, Food, Util. Left: Guns, LabEq, ElcEq, Chips, Toys.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Meals | 0.02675 | 0.54596 | 0.10469 | 0.12069 | 0.70833 | 0.96875 | 0.90365 | entered |
+| Hshld | 0.08941 | 0.54431 | 0.12496 | 0.13113 | 0.64583 | 0.87500 | 0.81771 | entered |
+| Beer | 0.05351 | 0.53160 | 0.10447 | 0.13021 | 0.50000 | 0.91667 | 0.81250 | entered |
+| Food | 0.08635 | 0.52766 | 0.09521 | 0.12300 | 0.41667 | 0.93750 | 0.80729 | entered |
+| Util | 0.06946 | 0.51413 | 0.09605 | 0.11607 | 0.20833 | 1.00000 | 0.80208 | entered |
+| Guns | 0.07990 | 0.57319 | 0.12592 | 0.14734 | 0.97917 | 0.62500 | 0.71354 | left |
+| LabEq | 0.07882 | 0.57399 | 0.15552 | 0.15679 | 1.00000 | 0.52083 | 0.64062 | left |
+| ElcEq | 0.14111 | 0.56486 | 0.15961 | 0.16628 | 0.95833 | 0.39583 | 0.53646 | left |
+| Chips | 0.32326 | 0.55773 | 0.15192 | 0.17855 | 0.93750 | 0.27083 | 0.43750 | left |
+| Toys | 0.18133 | 0.55718 | 0.29927 | 0.25421 | 0.91667 | 0.02083 | 0.24479 | left |
+
+### 2021-12-31 · strategy C
+
+Entered: Beer, Util, Drugs, LabEq. Left: Hardw, Chips, Autos, Coal.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Beer | 0.11430 | 0.51715 | 0.12993 | 0.13878 | 0.70833 | 0.97917 | 0.91146 | entered |
+| Util | 0.13112 | 0.50905 | 0.13707 | 0.14101 | 0.75000 | 0.89583 | 0.85938 | entered |
+| Drugs | 0.03833 | 0.51051 | 0.12944 | 0.14499 | 0.37500 | 1.00000 | 0.84375 | entered |
+| LabEq | 0.15563 | 0.53614 | 0.15915 | 0.17969 | 0.85417 | 0.81250 | 0.82292 | entered |
+| Hardw | 0.21983 | 0.53531 | 0.20119 | 0.19321 | 0.93750 | 0.56250 | 0.65625 | left |
+| Chips | 0.26056 | 0.50900 | 0.24554 | 0.25324 | 0.95833 | 0.27083 | 0.44271 | left |
+| Autos | 0.39052 | 0.50966 | 0.49040 | 0.39699 | 0.97917 | 0.02083 | 0.26042 | left |
+| Coal | 0.55060 | 0.63579 | 0.50668 | 0.36139 | 1.00000 | 0.00000 | 0.25000 | left |
+
+### 2021-12-31 · strategy D
+
+Entered: Food, Beer, Drugs, Smoke, LabEq. Left: Guns, Oil, Txtls, Steel, Coal.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Food | 0.02690 | 0.52261 | 0.13129 | 0.13163 | 0.56250 | 0.95833 | 0.85938 | entered |
+| Beer | 0.11430 | 0.51715 | 0.12993 | 0.13878 | 0.47917 | 0.97917 | 0.85417 | entered |
+| Drugs | 0.03833 | 0.51051 | 0.12944 | 0.14499 | 0.39583 | 1.00000 | 0.84896 | entered |
+| Smoke | 0.00056 | 0.54604 | 0.15329 | 0.15963 | 0.85417 | 0.83333 | 0.83854 | entered |
+| LabEq | 0.15563 | 0.53614 | 0.15915 | 0.17969 | 0.75000 | 0.81250 | 0.79688 | entered |
+| Guns | -0.06412 | 0.57721 | 0.23361 | 0.17411 | 0.95833 | 0.31250 | 0.47396 | left |
+| Oil | 0.07425 | 0.58545 | 0.26346 | 0.25379 | 0.97917 | 0.18750 | 0.38542 | left |
+| Txtls | -0.04085 | 0.55850 | 0.31834 | 0.27021 | 0.91667 | 0.08333 | 0.29167 | left |
+| Steel | 0.12373 | 0.57592 | 0.31931 | 0.28311 | 0.93750 | 0.06250 | 0.28125 | left |
+| Coal | 0.55060 | 0.63579 | 0.50668 | 0.36139 | 1.00000 | 0.00000 | 0.25000 | left |
+
+### 2021-12-31 · strategy E
+
+Entered: Beer, Util, Food, Soda. Left: Hardw, Chips, Coal, Autos.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Beer | 0.11430 | 0.51715 | 0.12993 | 0.13878 | 0.70833 | 0.95833 | 0.89583 | entered |
+| Util | 0.13112 | 0.50905 | 0.13707 | 0.14101 | 0.75000 | 0.93750 | 0.89062 | entered |
+| Food | 0.02690 | 0.52261 | 0.13129 | 0.13163 | 0.29167 | 1.00000 | 0.82292 | entered |
+| Soda | 0.10124 | 0.52509 | 0.15072 | 0.15484 | 0.62500 | 0.85417 | 0.79688 | entered |
+| Hardw | 0.21983 | 0.53531 | 0.20119 | 0.19321 | 0.93750 | 0.56250 | 0.65625 | left |
+| Chips | 0.26056 | 0.50900 | 0.24554 | 0.25324 | 0.95833 | 0.18750 | 0.38021 | left |
+| Coal | 0.55060 | 0.63579 | 0.50668 | 0.36139 | 1.00000 | 0.02083 | 0.26562 | left |
+| Autos | 0.39052 | 0.50966 | 0.49040 | 0.39699 | 0.97917 | 0.00000 | 0.24479 | left |
+
+### 2021-12-31 · strategy F
+
+Entered: Food, Beer, Smoke, Soda, Drugs. Left: Guns, Oil, Txtls, Steel, Coal.
+
+| industry | momentum_6m | predicted_probability | volatility_63d | predicted_volatility | opportunity_percentile | risk_attractiveness_percentile | combined_score | shortlist_change |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Food | 0.02690 | 0.52261 | 0.13129 | 0.13163 | 0.56250 | 1.00000 | 0.89062 | entered |
+| Beer | 0.11430 | 0.51715 | 0.12993 | 0.13878 | 0.47917 | 0.95833 | 0.83854 | entered |
+| Smoke | 0.00056 | 0.54604 | 0.15329 | 0.15963 | 0.85417 | 0.81250 | 0.82292 | entered |
+| Soda | 0.10124 | 0.52509 | 0.15072 | 0.15484 | 0.60417 | 0.85417 | 0.79167 | entered |
+| Drugs | 0.03833 | 0.51051 | 0.12944 | 0.14499 | 0.39583 | 0.91667 | 0.78646 | entered |
+| Guns | -0.06412 | 0.57721 | 0.23361 | 0.17411 | 0.95833 | 0.72917 | 0.78646 | left |
+| Oil | 0.07425 | 0.58545 | 0.26346 | 0.25379 | 0.97917 | 0.16667 | 0.36979 | left |
+| Txtls | -0.04085 | 0.55850 | 0.31834 | 0.27021 | 0.91667 | 0.12500 | 0.32292 | left |
+| Steel | 0.12373 | 0.57592 | 0.31931 | 0.28311 | 0.93750 | 0.06250 | 0.28125 | left |
+| Coal | 0.55060 | 0.63579 | 0.50668 | 0.36139 | 1.00000 | 0.02083 | 0.26562 | left |
+
+worked_shortlist_examples.csv retains all 49 selected/rejected candidates for all six strategies at the three predefined decisions. Each row includes its fifth-place cutoff and a decision-only explanation. Subsequent returns and realized volatility are separate evidence and never explain why an industry was selected.
+
+## Accounting and safeguards
+
+The existing Task 2 engine, buy-and-hold accounting and cost functions are reused. All active strategies start in cash at each comparison period, have initial one-way turnover 1, and drift for three months. Cost c×turnover is charged before the first holding-month return. Market is an uncharged benchmark. A and B reproduce Task 4 monthly gross and 10/25-bps returns within numerical tolerance. Monthly-frequency metrics are primary; drawdown includes initial wealth.
+
+## Limitations
+
+Twenty validation quarters support a further lambda selection on top of prior model selection; uncertainty and validation overfitting remain. Training labels overlap and industries share shocks. The historical evaluation period was inspected in previous tasks and is not untouched. The high selected lambda heavily emphasizes relative low risk; percentile scores discard risk magnitudes and do not estimate covariance or optimize capital. Reduced individual-industry volatility does not guarantee better portfolio risk or returns. Research portfolios are revised, publication timing is unverified, and transaction costs are illustrative. No statistical significance, causation or live-performance claim is made. No macro variables, new predictors, walk-forward retraining or advanced optimization were added.
+# Momentum baseline results
+
+Configuration: K=5, lookback=6 months, quarterly rebalancing, study 1990-01 through 2025-12.
+
+## Historical evaluation: monthly-frequency gross metrics
+
+| Strategy | CAGR | Volatility | Sharpe | Sortino | Max drawdown | Final $100 wealth |
+|---|---:|---:|---:|---:|---:|---:|
+| Top-K momentum | 13.62% | 21.22% | 0.618 | 1.014 | -25.24% | $407.42 |
+| Equal-weight industries | 11.57% | 16.57% | 0.631 | 0.985 | -25.64% | $333.39 |
+| Broad market | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+
+## Financial findings
+
+- Momentum outperformed the market in 47.73% of quarters; 77.27% of its quarters were positive.
+- Average selected-industry outperformers: 2.295 of 5; Precision@5: 45.91%.
+- Average one-way turnover: 67.36%; average shortlist overlap: 1.651 names (33.02%).
+- Most frequent selections: Coal (15 quarters), Fun (12 quarters), Gold (12 quarters), Autos (10 quarters), FabPr (9 quarters).
+- Gross momentum CAGR minus market CAGR is 0.31 percentage points; its volatility difference is 5.68 points. Sharpe ratios are 0.618 versus 0.764; higher terminal wealth alone does not establish better risk-adjusted performance.
+
+Worst momentum quarters by absolute gross return:
+- 2020Q1: momentum -23.45%, market -20.20%.
+- 2018Q4: momentum -20.23%, market -14.54%.
+- 2022Q2: momentum -19.59%, market -17.22%.
+
+Worst momentum quarters relative to market:
+- 2024Q2: momentum -5.69%, market 3.61%, gap -9.31 percentage points.
+- 2016Q4: momentum -2.89%, market 4.67%, gap -7.57 percentage points.
+- 2015Q3: momentum -14.58%, market -7.47%, gap -7.12 percentage points.
+
+## Illustrative cost sensitivity
+
+| Strategy | Return series | CAGR | Final $100 wealth |
+|---|---|---:|---:|
+| Top-K momentum | gross_return | 13.62% | $407.42 |
+| Top-K momentum | net_return_10bps | 13.32% | $395.52 |
+| Top-K momentum | net_return_25bps | 12.86% | $378.30 |
+| Equal-weight industries | gross_return | 11.57% | $333.39 |
+| Equal-weight industries | net_return_10bps | 11.55% | $332.93 |
+| Equal-weight industries | net_return_25bps | 11.53% | $332.25 |
+| Broad market | gross_return | 13.32% | $395.52 |
+
+## Independent quarterly reference checks
+
+| Strategy | Metric | Calculated | Supplied reference | Difference | Within rounding |
+|---|---|---:|---:|---:|---|
+| momentum | cagr | 0.13620997 | 0.13620000 | +0.00000997 | True |
+| momentum | annualized_volatility | 0.21768928 | 0.21770000 | -0.00001072 | True |
+| momentum | sharpe_ratio | 0.61042165 | 0.61000000 | +0.00042165 | True |
+| momentum | final_wealth_100 | 407.42208784 | 407.42000000 | +0.00208784 | True |
+| equal_weight | cagr | 0.11568291 | 0.11570000 | -0.00001709 | True |
+| equal_weight | annualized_volatility | 0.17142754 | 0.17140000 | +0.00002754 | True |
+| equal_weight | sharpe_ratio | 0.62225813 | 0.62200000 | +0.00025813 | True |
+| equal_weight | final_wealth_100 | 333.38694097 | 333.39000000 | -0.00305903 | True |
+| market | cagr | 0.13315206 | 0.13320000 | -0.00004794 | True |
+| market | annualized_volatility | 0.16157821 | 0.16160000 | -0.00002179 | True |
+| market | sharpe_ratio | 0.75173183 | 0.75200000 | -0.00026817 | True |
+| market | final_wealth_100 | 395.52150481 | 395.52000000 | +0.00150481 | True |
+| momentum | 2015Q1_return | 0.04087333 | 0.04087000 | +0.00000333 | True |
+
+2015 Q1 ranking: Trans, Rtail, Clths, Guns, Hlth. Expected: Trans, Rtail, Clths, Guns, Hlth.
+
+Differences within the stated rounding tolerances reflect rounded reference values and CSV serialization. Any False row requires investigation; no parameter changes are made to match references.
+
+Development (1990–2009), validation (2010–2014), full-study and quarterly-frequency metrics are included in strategy_performance.csv. Figures show the historical evaluation window.
+
+## Accounting and metric conventions
+
+Momentum compounds exactly six calendar months through the quarter-end decision date. The next
+three calendar months are held, with no skipped signal month. Ties sort by ascending industry
+identifier. Incomplete lookbacks are excluded and logged. Fewer than K eligible names causes failure.
+Missing realized returns cause failure rather than a hindsight substitution. Only complete calendar
+quarters are admitted; internal coverage gaps fail rather than silently joining discontinuous periods.
+
+Each quarter starts equally weighted. Monthly dollar holdings compound independently; weights drift.
+Quarter return is the initial-weighted average of each industry's compounded three-month return.
+The broad-market benchmark uses the supplied total market return, not Mkt-RF alone.
+
+One-way turnover T = 0.5 × [sum_i |target_i − drifted_i| + |target_cash − prior_cash|].
+Initial formation from cash has T=1 and incurs the assumed cost. Subsequent portfolios are fully
+invested; a complete replacement has T=1. Gross risky traded notional (buys plus sells) is also
+reported and is generally 2T after formation. The quoted 10/25 bps rates apply to T, not separately
+to both buy and sell legs. A fee of cT of pre-rebalance NAV is debited before the first holding-month
+return: r_net,1=(1−cT)(1+r_gross,1)−1. Later monthly returns are unchanged. Relative stock weights
+are unchanged by this proportional wealth haircut. This is an illustrative target-weight cost
+approximation, not an exact execution-cost or share-rounding model. Cost fractions are recorded in
+turnover.csv. No fund or execution costs are imputed to the published market benchmark.
+
+One continuous simulation begins in January 1990. Period reports rebase wealth to $100 but retain
+the actual turnover from the preceding quarter; there is no new cash formation at split boundaries.
+Average turnover includes every rebalance in the period; a second diagnostic excludes initial formation.
+Overlap is the intersection count of consecutive shortlists within each reporting period, also divided
+by K for its fractional version. Precision@K uses gross selected-industry returns versus the market.
+
+For N observations and f=12 (monthly) or 4 (quarterly):
+- Wealth multiple W = product(1+r); cumulative return W−1; CAGR = W^(f/N)−1.
+- Annualized volatility = sample standard deviation(r, ddof=1) × sqrt(f).
+- Sharpe = mean(r−RF) / sample standard deviation(r−RF, ddof=1) × sqrt(f).
+- Sortino = mean(r−RF) / sqrt(mean(min(r−RF,0)^2)) × sqrt(f). The denominator
+  includes all periods, with zero for nonnegative excess returns; the target is the matching RF return.
+  Undefined zero-denominator ratios are NaN, not infinity.
+- Maximum drawdown = min(W_t / running_max(1,W_1,...,W_t)−1), including initial wealth.
+  Quarterly drawdown observes only quarter ends and can miss intra-quarter monthly losses.
+- Quarterly RF is product(1+monthly RF)−1. Quarterly excess return is quarterly return minus
+  quarterly RF. Monthly-frequency investment metrics are primary; quarterly metrics are a cross-check.
+- Positive-quarter and market-outperformance fractions use complete holding quarters at both
+  reporting frequencies. Ties do not outperform (numerical tolerance 1e-12 for portfolio comparisons).
+- Rolling 12-month volatility is descriptive sample standard deviation × sqrt(12), not a forecast.
+  The first 11 evaluation months lack a full window and are not plotted.
+
+## Limitations
+
+These are research portfolios, not directly tradable ETFs. Historical returns are a revised snapshot.
+Month-end observations label return periods, not verified historical publication times. The simulation
+assumes decision-month returns can be acted upon at the next quarter's start; historical data-release
+lags are not established. Trading costs are assumptions, not observed costs. Taxes, fund fees, market
+impact, liquidity, capacity and execution delays are not modeled. These portfolios cannot establish
+implementable returns. Historical evaluation performance does not guarantee future returns. Parameters
+were fixed in advance, with no optimization on 2015–2025. Development/validation labels partition
+reporting only; no ML training or tuning occurs.
+

@@ -1,0 +1,9 @@
+title,url,relevance
+French data library,https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html,Four financial datasets; copyright notice; no explicit redistribution grant found
+49-industry definitions,https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Siccodes49.zip,Official identifiers and descriptions
+"Fama and French (1993), Common risk factors in the returns on stocks and bonds",https://doi.org/10.1016/0304-405X(93)90023-5,"Market, size and value factor interpretation"
+"Jegadeesh and Titman (1993), Returns to Buying Winners and Selling Losers",https://doi.org/10.1111/j.1540-6261.1993.tb04702.x,Momentum context; our industry long-only rules differ
+"Corsi (2009), A Simple Approximate Long-Memory Model of Realized Volatility",https://doi.org/10.1093/jjfinec/nbp001,HAR inspiration; our horizon and target are an adaptation
+"Chen and Guestrin (2016), XGBoost: A Scalable Tree Boosting System",https://arxiv.org/abs/1603.02754,Tree boosting
+"Künsch (1989), The Jackknife and the Bootstrap for General Stationary Observations",https://doi.org/10.1214/aos/1176347265,Dependent-observation block resampling
+"IMF Global Financial Stability Report, October 2024, Chapter 3",https://www.imf.org/en/Publications/GFSR/Issues/2024/10/22/global-financial-stability-report-october-2024,AI uses and risks in capital markets

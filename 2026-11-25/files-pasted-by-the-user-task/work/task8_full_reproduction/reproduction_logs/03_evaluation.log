@@ -1,0 +1,9 @@
+Matplotlib is building the font cache; this may take a moment.
+    strategy frequency     cagr  annualized_volatility  sharpe_ratio  final_wealth_100
+    momentum   monthly 0.136210               0.212190      0.618492        407.422088
+    momentum quarterly 0.136210               0.217689      0.610422        407.422088
+equal_weight   monthly 0.115683               0.165696      0.631058        333.386941
+equal_weight quarterly 0.115683               0.171428      0.622258        333.386941
+      market   monthly 0.133152               0.155438      0.764115        395.521505
+      market quarterly 0.133152               0.161578      0.751732        395.521505
+Accounting validation: {'max_monthly_quarterly_error': np.float64(1.626497547757566e-12), 'weight_sums_passed': True, 'first_2015_selection': ['Trans', 'Rtail', 'Clths', 'Guns', 'Hlth'], 'reference_checks_passed': True}

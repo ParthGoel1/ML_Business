@@ -1,0 +1,31 @@
+{
+  "start": "1990-01",
+  "end": "2025-12",
+  "k": 5,
+  "lookback": 6,
+  "cost_bps": [
+    10,
+    25
+  ],
+  "holding_months": 3,
+  "development": [
+    "1990-01",
+    "2009-12"
+  ],
+  "validation": [
+    "2010-01",
+    "2014-12"
+  ],
+  "evaluation": [
+    "2015-01",
+    "2025-12"
+  ],
+  "input_sha256": {
+    "industry_returns_daily.csv": "dd481e0f9cd65197221e379a2987497f3cbfc8ec970e429e3caff6cd0bbb8ad7",
+    "industry_returns_monthly.csv": "4156b79d9830c63e41e5b1dd2e6ee286e52aa916c29c4098a9a34421c4f6cc4e",
+    "industry_ml_quarterly.csv": "6d53bcde0f586faad0ad55f976015c0a90de938794039d4c3851c3dcbd908a5c",
+    "market_factors_monthly.csv": "7a5971a6e24871e5c856773886f04cb931f861cc942fabb295970d3a414cba67",
+    "industry_ml_panel.csv": "57bded98aa2050ff68b54f50a280701a1a5851df2e6cacc4e6d7082bd928bd81",
+    "market_factors_daily.csv": "3af5f2b1c5881c60caf81d7e1d1f4af5029babec998bf716b8612dd19e33b676"
+  }
+}

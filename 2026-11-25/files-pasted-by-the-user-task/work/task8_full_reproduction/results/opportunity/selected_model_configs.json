@@ -1,0 +1,70 @@
+{
+  "selected_before_evaluation_utc": "2026-11-25T06:59:24.612809+00:00",
+  "experiment_config_sha256": "d18a490c3b37bb324abe0b8526758adcde47b6f848f74766d08b514eb9a1a229",
+  "selection_rule": "Maximize total top-5 hits over 20 quarters (equivalent to mean Precision@5); minimize validation log loss; finally ascending candidate_id for exact residual ties.",
+  "selected": {
+    "logistic_regression": {
+      "candidate_id": "lr_B_C0.01",
+      "model_family": "logistic_regression",
+      "feature_group": "B",
+      "features": [
+        "momentum_1m",
+        "momentum_6m",
+        "momentum_12_1",
+        "industry",
+        "volatility_63d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d"
+      ],
+      "parameters": {
+        "C": 0.01,
+        "l1_ratio": 0.0,
+        "solver": "lbfgs",
+        "max_iter": 5000,
+        "tol": 1e-06,
+        "random_state": 42,
+        "class_weight": null,
+        "fit_intercept": true
+      }
+    },
+    "xgboost": {
+      "candidate_id": "xgb_B_d3_n200_lr0.03",
+      "model_family": "xgboost",
+      "feature_group": "B",
+      "features": [
+        "momentum_1m",
+        "momentum_6m",
+        "momentum_12_1",
+        "industry",
+        "volatility_63d",
+        "volatility_ratio_21_252",
+        "drawdown_252d",
+        "beta_252d"
+      ],
+      "parameters": {
+        "objective": "binary:logistic",
+        "eval_metric": "logloss",
+        "random_state": 42,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "min_child_weight": 10,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "reg_alpha": 0.0,
+        "gamma": 0.0,
+        "scale_pos_weight": 1.0,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 1,
+        "max_bin": 256,
+        "importance_type": "gain",
+        "verbosity": 0
+      }
+    }
+  },
+  "overall_preferred_candidate": "lr_B_C0.01",
+  "overall_preferred_family": "logistic_regression"
+}

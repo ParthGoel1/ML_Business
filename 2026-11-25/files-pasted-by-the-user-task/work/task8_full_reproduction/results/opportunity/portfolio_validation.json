@@ -1,0 +1,7 @@
+{
+  "max_monthly_quarterly_error": 0.0,
+  "weight_sums_passed": true,
+  "selected_returns_match_accounting": true,
+  "baseline_reconciled": true,
+  "cash_start_for_all_active_strategies": true
+}

@@ -1,0 +1,28 @@
+{
+  "status": "Exploratory: proposed after inspecting historical evaluation results",
+  "evaluation": [
+    "2015-01",
+    "2025-12"
+  ],
+  "decision_dates": 44,
+  "industries_per_date": 49,
+  "holdings": 5,
+  "risk_only_lambda": 1,
+  "original_selected_lambda": 0.75,
+  "model": [
+    "xgb_A_d2_n100_lr0.03"
+  ],
+  "models_retrained": false,
+  "tie_break": "industry identifier ascending after average-percentile risk ranking",
+  "input_sha256": {
+    "data/processed/industry_ml_quarterly.csv": "6d53bcde0f586faad0ad55f976015c0a90de938794039d4c3851c3dcbd908a5c",
+    "data/processed/industry_returns_monthly.csv": "4156b79d9830c63e41e5b1dd2e6ee286e52aa916c29c4098a9a34421c4f6cc4e",
+    "data/processed/market_factors_monthly.csv": "7a5971a6e24871e5c856773886f04cb931f861cc942fabb295970d3a414cba67",
+    "results/opportunity/evaluation_predictions.csv": "aa4ab463c25afce98322529962c3fd53f87d7f4c4de500057a605ae858bd11ef",
+    "results/risk/preferred_risk_forecasts.csv": "2fbd738772e15db5222f905e8d7d3a56b2c19d3eae675f377703735e627343fb",
+    "results/opportunity/selected_model_configs.json": "2e4dab1ad19aa72a415b04f29e3e0e07bf59c54a26bb4aae6367554584408ea6",
+    "results/risk/selected_model_configs.json": "4c97745d638edeeffeec953123142cf03c8d2e516bcf9072ff362f2704949c32"
+  },
+  "accounting": "Existing quarterly equal-weight formation, monthly drift, cash-start turnover, multiplicative first-month costs",
+  "excluded_observations": 0
+}

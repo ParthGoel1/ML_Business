@@ -1,0 +1,61 @@
+# Slide sources
+
+- Slide 1: Task 8 business mandate; project_one_pager.md
+- Slide 2: dataset_summary.csv; Kenneth French Data Library
+- Slide 3: results/baseline; results/risk_aware/portfolio_performance.csv
+- Slide 4: feature_dictionary.csv; target_definitions.md; Oil example in results/risk/worked_examples.csv
+- Slide 5: results/features/split_summary.csv; model provenance records
+- Slide 6: results/opportunity/ablation_best_candidates.csv; classification_metrics.csv
+- Slide 7: results/risk/regression_metrics.csv; worked_examples.csv
+- Slide 8: results/risk_aware/selected_risk_weight.json
+- Slide 9: worked_shortlist_comparison.csv; logistic_feature_contributions.csv
+- Slide 10: final_strategy_performance.csv; robustness_summary.csv (4-quarter blocks)
+- Slide 11: research_findings.md; limitations.md
+- Slide 12: Official Siccodes49.txt; industry_dictionary.csv
+- Slide 13: Official Siccodes49.txt; industry_dictionary.csv
+- Slide 14: Official Siccodes49.txt; industry_dictionary.csv
+- Slide 15: Official Siccodes49.txt; industry_dictionary.csv
+- Slide 16: data_sources.md; raw/download_manifest.json
+- Slide 17: dataset_summary.csv
+- Slide 18: feature_dictionary.csv
+- Slide 19: feature_dictionary.csv
+- Slide 20: feature_dictionary.csv
+- Slide 21: feature_dictionary.csv
+- Slide 22: feature_dictionary.csv
+- Slide 23: target_definitions.md
+- Slide 24: results/opportunity/experiment_config.json; selected_model_configs.json
+- Slide 25: Task 4/5 experiment_config.json; Chen & Guestrin 2016
+- Slide 26: results/risk; Corsi 2009
+- Slide 27: results/opportunity/ablation_best_candidates.csv
+- Slide 28: results/opportunity/classification_metrics.csv; calibration_summary.csv
+- Slide 29: classification_metrics.csv; calibration_summary.csv
+- Slide 30: results/opportunity/evaluation_predictions.csv
+- Slide 31: results/opportunity/calibration_bins.csv
+- Slide 32: results/risk/regression_metrics.csv
+- Slide 33: results/risk/evaluation_predictions.csv; worked_examples.csv
+- Slide 34: final_strategy_performance.csv
+- Slide 35: final_strategy_performance.csv
+- Slide 36: src/backtest.py; baseline_summary.md
+- Slide 37: results/risk_aware/monthly_portfolio_returns.csv
+- Slide 38: results/risk_aware/monthly_portfolio_returns.csv
+- Slide 39: results/robustness/transaction_cost_sensitivity.csv
+- Slide 40: subperiod_performance.csv; risk_aware/stress_period_results.csv
+- Slide 41: results/robustness/bootstrap_confidence_intervals.csv
+- Slide 42: results/robustness/logistic_feature_contributions.csv
+- Slide 43: results/robustness/logistic_cutoff_examples.csv
+- Slide 44: results/robustness/logistic_cutoff_contributions.csv
+- Slide 45: worked_shortlist_comparison.csv
+- Slide 46: worked_shortlist_comparison.csv
+- Slide 47: IMF GFSR October 2024, Chapter 3; no proprietary profitability claim
+- Slide 48: limitations.md
+- Slide 49: project_summary.md: future research
+- Slide 50: data_sources.md; verified_references.csv; README; SUBMISSION_CHECKLIST.md
+
+- [French data library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html): Four financial datasets; copyright notice; no explicit redistribution grant found
+- [49-industry definitions](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Siccodes49.zip): Official identifiers and descriptions
+- [Fama and French (1993), Common risk factors in the returns on stocks and bonds](https://doi.org/10.1016/0304-405X(93)90023-5): Market, size and value factor interpretation
+- [Jegadeesh and Titman (1993), Returns to Buying Winners and Selling Losers](https://doi.org/10.1111/j.1540-6261.1993.tb04702.x): Momentum context; our industry long-only rules differ
+- [Corsi (2009), A Simple Approximate Long-Memory Model of Realized Volatility](https://doi.org/10.1093/jjfinec/nbp001): HAR inspiration; our horizon and target are an adaptation
+- [Chen and Guestrin (2016), XGBoost: A Scalable Tree Boosting System](https://arxiv.org/abs/1603.02754): Tree boosting
+- [Künsch (1989), The Jackknife and the Bootstrap for General Stationary Observations](https://doi.org/10.1214/aos/1176347265): Dependent-observation block resampling
+- [IMF Global Financial Stability Report, October 2024, Chapter 3](https://www.imf.org/en/Publications/GFSR/Issues/2024/10/22/global-financial-stability-report-october-2024): AI uses and risks in capital markets

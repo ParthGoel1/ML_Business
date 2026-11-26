@@ -1,0 +1,8 @@
+risk_weight
+0.00    0.981319
+0.10    1.031164
+0.25    1.066240
+0.50    1.366781
+0.75    1.649392
+Name: sharpe_ratio, dtype: float64
+LOCKED 0.75

@@ -1,0 +1,18 @@
+asset,source,units
+01_selection_problem,Task 8 assumed business mandate; no synthetic financial data,See labelled axes; percent values explicitly scaled from decimals
+02_temporal_timeline,results/features/split_summary.csv,See labelled axes; percent values explicitly scaled from decimals
+03_opportunity_ablation,results/opportunity/ablation_best_candidates.csv,See labelled axes; percent values explicitly scaled from decimals
+04_classification,results/opportunity/classification_metrics.csv; results/risk_aware/portfolio_performance.csv,See labelled axes; percent values explicitly scaled from decimals
+05_risk_error,results/risk/regression_metrics.csv,See labelled axes; percent values explicitly scaled from decimals
+06_risk_scatter,results/risk/evaluation_predictions.csv,See labelled axes; percent values explicitly scaled from decimals
+07_validation_weight,results/risk_aware/validation_risk_weight_results.csv,See labelled axes; percent values explicitly scaled from decimals
+08_wealth,results/risk_aware/monthly_portfolio_returns.csv,See labelled axes; percent values explicitly scaled from decimals
+09_drawdowns,results/risk_aware/monthly_portfolio_returns.csv,See labelled axes; percent values explicitly scaled from decimals
+10_risk_return,results/final/final_strategy_performance.csv,See labelled axes; percent values explicitly scaled from decimals
+11_costs,results/robustness/transaction_cost_sensitivity.csv,See labelled axes; percent values explicitly scaled from decimals
+12_shortlists,results/final/worked_shortlist_comparison.csv,See labelled axes; percent values explicitly scaled from decimals
+13_bootstrap,results/robustness/bootstrap_confidence_intervals.csv,See labelled axes; percent values explicitly scaled from decimals
+14_subperiods,results/robustness/subperiod_performance.csv,See labelled axes; percent values explicitly scaled from decimals
+15_lr_contribution,results/robustness/logistic_feature_contributions.csv,See labelled axes; percent values explicitly scaled from decimals
+16_roc,results/opportunity/evaluation_predictions.csv; historical evaluation only,See labelled axes; percent values explicitly scaled from decimals
+17_calibration,results/opportunity/calibration_bins.csv; historical evaluation only,See labelled axes; percent values explicitly scaled from decimals

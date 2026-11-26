@@ -1,0 +1,59 @@
+{
+  "recorded_utc": "2026-11-25T06:59:40.177697+00:00",
+  "lambda_values": [
+    0.1,
+    0.25,
+    0.5,
+    0.75
+  ],
+  "reference_lambda": 0,
+  "selection": "Mean net monthly Sharpe across C-F at 25 bps in validation; ties prefer smaller lambda",
+  "validation": [
+    "2010-01",
+    "2014-12"
+  ],
+  "evaluation": [
+    "2015-01",
+    "2025-12"
+  ],
+  "strategies": {
+    "A": [
+      "momentum_6m",
+      null
+    ],
+    "B": [
+      "predicted_probability",
+      null
+    ],
+    "C": [
+      "momentum_6m",
+      "volatility_63d"
+    ],
+    "D": [
+      "predicted_probability",
+      "volatility_63d"
+    ],
+    "E": [
+      "momentum_6m",
+      "predicted_volatility"
+    ],
+    "F": [
+      "predicted_probability",
+      "predicted_volatility"
+    ]
+  },
+  "examples": [
+    "2014-12-31",
+    "2019-12-31",
+    "2021-12-31"
+  ],
+  "input_sha256": {
+    "data/processed/industry_ml_quarterly.csv": "6d53bcde0f586faad0ad55f976015c0a90de938794039d4c3851c3dcbd908a5c",
+    "data/processed/industry_returns_monthly.csv": "4156b79d9830c63e41e5b1dd2e6ee286e52aa916c29c4098a9a34421c4f6cc4e",
+    "data/processed/market_factors_monthly.csv": "7a5971a6e24871e5c856773886f04cb931f861cc942fabb295970d3a414cba67",
+    "results/opportunity/evaluation_predictions.csv": "aa4ab463c25afce98322529962c3fd53f87d7f4c4de500057a605ae858bd11ef",
+    "results/risk/preferred_risk_forecasts.csv": "2fbd738772e15db5222f905e8d7d3a56b2c19d3eae675f377703735e627343fb",
+    "results/opportunity/selected_model_configs.json": "c41751ef1aeaf72a7a0d763cc11dcea2662e6c9d7386275f0d0b2df14d481298",
+    "results/risk/selected_model_configs.json": "36938efdf9b149785e9bcfe897844deee56eb953063984d5dc698cd1d3e1ed9c"
+  }
+}

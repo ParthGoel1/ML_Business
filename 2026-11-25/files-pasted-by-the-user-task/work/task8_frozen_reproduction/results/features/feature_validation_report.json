@@ -1,0 +1,75 @@
+{
+  "monthly_shape": [
+    21168,
+    34
+  ],
+  "quarterly_shape": [
+    7056,
+    34
+  ],
+  "unique_industries": 49,
+  "decision_dates": 432,
+  "checks": {
+    "unique_keys": true,
+    "industry_identifiers_match": true,
+    "exact_feature_lists": true,
+    "no_infinities": true,
+    "historical_daily_windows_end_by_decision": true,
+    "future_windows_start_after_decision": true,
+    "outcome_boundary_partitions_valid": true,
+    "same_date_same_partition": true,
+    "no_post_2025_outcomes": true,
+    "quarterly_subset_is_quarter_end_only": true
+  },
+  "csv_roundtrip_checked": true,
+  "missing_numeric_features": {
+    "momentum_1m": 0,
+    "momentum_6m": 0,
+    "momentum_12_1": 0,
+    "volatility_21d": 0,
+    "volatility_63d": 0,
+    "volatility_252d": 0,
+    "volatility_ratio_21_252": 0,
+    "drawdown_252d": 0,
+    "beta_252d": 0,
+    "market_momentum_3m": 0,
+    "market_volatility_63d": 0,
+    "market_breadth_3m": 0,
+    "smb_3m": 0,
+    "hml_3m": 0
+  },
+  "target_status_counts": {
+    "opportunity_target_status": {
+      "complete": 21021,
+      "after_cutoff": 147
+    },
+    "risk_target_status": {
+      "complete": 21021,
+      "after_cutoff": 147
+    }
+  },
+  "target_daily_count_range": [
+    59,
+    65
+  ],
+  "correlation_analysis_split": "train",
+  "correlation_observations": 11613,
+  "high_correlation_pairs": [
+    {
+      "feature_a": "volatility_21d",
+      "feature_b": "volatility_63d",
+      "correlation": 0.8994450772024819
+    },
+    {
+      "feature_a": "volatility_63d",
+      "feature_b": "volatility_252d",
+      "correlation": 0.8554354880029709
+    }
+  ],
+  "source_sha256": {
+    "industry_returns_monthly.csv": "4156b79d9830c63e41e5b1dd2e6ee286e52aa916c29c4098a9a34421c4f6cc4e",
+    "industry_returns_daily.csv": "dd481e0f9cd65197221e379a2987497f3cbfc8ec970e429e3caff6cd0bbb8ad7",
+    "market_factors_monthly.csv": "7a5971a6e24871e5c856773886f04cb931f861cc942fabb295970d3a414cba67",
+    "market_factors_daily.csv": "3af5f2b1c5881c60caf81d7e1d1f4af5029babec998bf716b8612dd19e33b676"
+  }
+}

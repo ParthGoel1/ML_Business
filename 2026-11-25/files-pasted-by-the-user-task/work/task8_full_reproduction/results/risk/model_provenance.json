@@ -1,0 +1,36 @@
+{
+  "frozen_utc": "2026-11-25T06:59:36.892743+00:00",
+  "models": {
+    "har_ridge_10": {
+      "rows": 14455,
+      "splits": [
+        "train",
+        "validation"
+      ],
+      "last_target_date": "2014-12-31",
+      "feature_order": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "fit_data_sha256": "2fef5b74729d05977987febef5cbfcd99d97a5b1793f9cc2761dc062b3d0add3",
+      "model_sha256": "a1d5a30e50db836995ad64416e7abfba7827aa4f267e6c7d167db62b5587493d"
+    },
+    "xgb_A_d2_n100_lr0.03": {
+      "rows": 14455,
+      "splits": [
+        "train",
+        "validation"
+      ],
+      "last_target_date": "2014-12-31",
+      "feature_order": [
+        "volatility_21d",
+        "volatility_63d",
+        "volatility_252d"
+      ],
+      "fit_data_sha256": "2fef5b74729d05977987febef5cbfcd99d97a5b1793f9cc2761dc062b3d0add3",
+      "model_sha256": "c0c55cf32b56dfadffa809619405ddb16a4bc361269be45b326ec6e31c948b7b"
+    }
+  },
+  "selection_sha256": "36938efdf9b149785e9bcfe897844deee56eb953063984d5dc698cd1d3e1ed9c"
+}

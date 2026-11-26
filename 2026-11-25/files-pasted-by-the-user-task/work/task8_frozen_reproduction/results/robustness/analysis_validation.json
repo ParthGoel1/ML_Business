@@ -1,0 +1,9 @@
+{
+  "attribution_reconciled": true,
+  "logits_reconciled": true,
+  "existing_cost_returns_reconciled": true,
+  "quarter_count": 44,
+  "bootstrap_repetitions": 10000,
+  "seed": 42,
+  "method": "Overlapping noncircular moving blocks, trim to 44 quarters; retain three months per quarter; costs and hit counts resampled as realized, no hypothetical new trading on block joins"
+}

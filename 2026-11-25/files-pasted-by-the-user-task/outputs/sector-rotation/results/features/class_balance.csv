@@ -1,0 +1,7 @@
+frequency,split,observations,class_1,class_0,outperformance_rate
+monthly,train,11613,5837,5776,0.5026263670024972
+monthly,validation,2842,1470,1372,0.5172413793103449
+monthly,historical_evaluation,6370,2895,3475,0.45447409733124017
+quarterly,train,3871,1934,1937,0.49961250322913975
+quarterly,validation,980,506,474,0.5163265306122449
+quarterly,historical_evaluation,2156,999,1157,0.46335807050092764

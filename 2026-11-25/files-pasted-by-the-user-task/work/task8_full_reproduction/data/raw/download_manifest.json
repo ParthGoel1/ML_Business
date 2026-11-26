@@ -1,0 +1,56 @@
+{
+  "datasets": [
+    {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_CSV.zip",
+      "archive": "49_Industry_Portfolios_CSV.zip",
+      "sha256": "d1a3b0b9896e1e633ed2aa85e24ca144d7998f8ab2ff344e2379383ebeb7b836",
+      "csv_files": [
+        {
+          "file": "49_Industry_Portfolios.csv",
+          "sha256": "633958bf36d25da6d95876bfc468536029db600c32c65b7a3e0f7fba59a04609",
+          "bytes": 2264554
+        }
+      ],
+      "first_recorded_utc": "2026-11-25T03:46:43.418540+00:00"
+    },
+    {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_daily_CSV.zip",
+      "archive": "49_Industry_Portfolios_daily_CSV.zip",
+      "sha256": "b9d36d571e968d71f7b03207e7fed6398554f953719b8c1bf3ee3ad8d00e7520",
+      "csv_files": [
+        {
+          "file": "49_Industry_Portfolios_Daily.csv",
+          "sha256": "a17d6a29387651d009fe56057dbf241f2e676fef4f671de028c1e35b34d8b3a4",
+          "bytes": 21176692
+        }
+      ],
+      "first_recorded_utc": "2026-11-25T03:46:45.262250+00:00"
+    },
+    {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
+      "archive": "F-F_Research_Data_Factors_CSV.zip",
+      "sha256": "b03d39e4bb253dda0f14893db3b78e64b40b8d6549a0fc0fd4111dae84c98618",
+      "csv_files": [
+        {
+          "file": "F-F_Research_Data_Factors.csv",
+          "sha256": "a3894d74d553cab812eabbe706bdbf443c97eb20b24b05e3e5f3ce47e46b90bb",
+          "bytes": 52533
+        }
+      ],
+      "first_recorded_utc": "2026-11-25T03:46:45.585002+00:00"
+    },
+    {
+      "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
+      "archive": "F-F_Research_Data_Factors_daily_CSV.zip",
+      "sha256": "96c23b88e651cbfff3740a53f8225e59ee39893371e96385a1d8125ec2cd9c89",
+      "csv_files": [
+        {
+          "file": "F-F_Research_Data_Factors_daily.csv",
+          "sha256": "3f7910502dd6f188748210e5145d95642de1d8cff56c2cf0fa85985299610ff0",
+          "bytes": 1211963
+        }
+      ],
+      "first_recorded_utc": "2026-11-25T04:26:41.159166+00:00"
+    }
+  ]
+}

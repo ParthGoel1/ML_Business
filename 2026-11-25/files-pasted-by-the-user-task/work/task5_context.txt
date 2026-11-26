@@ -1,0 +1,1662 @@
+# Sector rotation: financial data, baselines and opportunity prediction
+
+Course project: Machine Learning–Driven Sector Rotation and Risk-Aware Portfolio Construction.
+The eventual objective is to select K = 5 of 49 US industries quarterly.
+Task 1 covers environment setup, acquisition, inspection, cleaning, validation and descriptive exploration.
+Task 2 adds fixed momentum and equal-weight financial baselines, portfolio accounting and backtesting.
+Task 3 adds daily factors, the specified financial features, future targets and outcome-based partitions.
+Task 4 trains and validates opportunity classifiers, freezes the selected models, and compares their top-five portfolios.
+Kenneth French industry portfolios are **research portfolios, not directly tradable ETFs**.
+
+## Project structure
+
+```text
+sector-rotation/
+├── .venv/                           # local environment; recreate after moving the project
+├── data/
+│   ├── raw/                         # four original ZIPs, original CSVs, checksum manifest
+│   └── processed/                   # four cleaned financial datasets and two learning panels
+├── notebooks/
+│   ├── 01_data_exploration.ipynb
+│   ├── 02_momentum_baseline.ipynb
+│   ├── 03_feature_engineering.ipynb
+│   └── 04_opportunity_modeling.ipynb
+├── src/
+│   ├── download_data.py
+│   ├── preprocess_data.py
+│   ├── baseline_strategies.py
+│   ├── backtest.py
+│   ├── evaluation.py
+│   ├── feature_engineering.py
+│   ├── target_engineering.py
+│   ├── build_ml_dataset.py
+│   ├── train_opportunity_models.py
+│   └── opportunity_backtest.py
+├── tests/
+│   ├── test_preprocess_data.py
+│   ├── test_backtest.py
+│   ├── test_feature_engineering.py
+│   ├── test_target_engineering.py
+│   └── test_opportunity_models.py
+├── results/                         # Task 1 inspection, validation, flags, statistics and plots
+│   ├── baseline/                    # Task 2 returns, weights, metrics, selections, logs and eight plots
+│   ├── features/                    # Task 3 manifests, audits, summaries, logs and training-only charts
+│   └── opportunity/                 # Task 4 grids, frozen pipelines, predictions, metrics and nine plots
+├── requirements.txt                 # required direct dependencies
+├── requirements-lock.txt            # exact versions installed for this run
+├── .gitignore
+└── README.md
+```
+
+## Environment and reproduction
+
+Run the following from the `sector-rotation` directory. Python 3.14.3 on macOS arm64 was used
+for the delivered run. Python 3.12+ is a practical starting point on other systems, subject to
+the package versions supported there. Keep an existing compatible `.venv` if one is already present.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/download_data.py
+python src/preprocess_data.py
+python -m unittest discover -s tests -v
+python -m pip check
+python -m ipykernel install --prefix .venv --name sector-rotation --display-name "Python (sector-rotation)"
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/01_data_exploration.ipynb
+jupyter lab notebooks/01_data_exploration.ipynb
+```
+
+For the exact installed versions, replace the install command with
+`python -m pip install -r requirements-lock.txt`. This lock is a snapshot from the tested platform;
+wheel availability can differ by Python version and operating system. Virtual environments and
+their kernel specifications contain local paths, so recreate them if moving the project.
+
+Dependencies are pandas, numpy, matplotlib, seaborn, requests, jupyterlab, scikit-learn and xgboost.
+`nbconvert` and `ipykernel` are explicitly included for reproducible notebook execution.
+Scikit-learn and XGBoost are used in Task 4; Tasks 1–3 do not fit predictive models.
+
+## Sources and acquisition
+
+All files come from the [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html):
+
+| Dataset | Original download |
+|---|---|
+| Monthly industry portfolios | [49_Industry_Portfolios_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_CSV.zip) |
+| Daily industry portfolios | [49_Industry_Portfolios_daily_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_daily_CSV.zip) |
+| Monthly research factors | [F-F_Research_Data_Factors_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip) |
+| Daily research factors (Task 3) | [F-F_Research_Data_Factors_daily_CSV.zip](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip) |
+
+The downloader checks HTTP responses, uses bounded retries/timeouts, verifies ZIP integrity,
+and retains archives plus CSV bytes unchanged. Existing archives are reused without network requests;
+missing CSVs can be recovered from those archives. It refuses to overwrite a different existing raw CSV.
+`data/raw/download_manifest.json` records URLs, sizes, SHA-256 checksums and first-recorded UTC times.
+On failure it reports the dataset and reason and never creates substitute data.
+
+For an intentional new vintage, preserve the entire old `data/raw/` directory elsewhere, create an
+empty `data/raw/`, and rerun both scripts. Do not mix archives and CSVs from different vintages.
+The delivered raw files identify the **202609 CRSP database**, acquired on 25 November 2026.
+
+## Raw inspection and preprocessing
+
+The executed notebook displays actual raw excerpts, detected headers, table boundaries, date formats,
+all industry abbreviations and source metadata. `results/raw_inspection.json` provides the same
+table inventory in machine-readable form.
+
+The monthly industry source has eight tables: monthly and annual value/equal-weighted returns,
+monthly firm counts and average firm size, plus two annual book-to-market summaries. The daily
+source has value/equal-weighted returns. The factor source has monthly and annual tables.
+
+Selection uses table titles, column headers and date-token lengths, not fixed row numbers.
+Only value-weighted monthly/daily industry returns and monthly factors are processed.
+Malformed rows, invalid dates, duplicate dates, unexpected columns and infinite numbers fail loudly.
+Values in the source return tables are percentages. Documented sentinels `-99.99` and `-999` become
+NaN **before dividing by 100**. No missing values are imputed and no unusual returns are clipped.
+
+Monthly `YYYYMM` dates become calendar month-end `YYYY-MM-DD`; daily `YYYYMMDD` dates retain
+their exact source dates. All observations are sorted chronologically. Month-end is a period label,
+not a publication or information-availability timestamp. The full history remains in the CSVs.
+
+## Processed datasets
+
+Every CSV has a leading `date` column. The dimensions below exclude that column.
+All data columns load as floating-point decimal returns. CSV missing values are blank fields,
+which `pandas.read_csv` recognizes as NaN.
+
+| File in `data/processed/` | Rows × data columns | Coverage |
+|---|---:|---|
+| `industry_returns_monthly.csv` | 1,203 × 49 | 1926-07-31 through 2026-09-30 |
+| `industry_returns_daily.csv` | 26,338 × 49 | 1926-07-01 through 2026-09-30 |
+| `market_factors_monthly.csv` | 1,203 × 5 | 1926-07-31 through 2026-09-30 |
+
+Industry columns preserve the source abbreviations with whitespace stripped.
+Factor columns are mapped as follows:
+
+| Raw variable | Output column | Meaning |
+|---|---|---|
+| Mkt-RF | `market_excess_return` | Market return minus risk-free rate |
+| SMB | `size_factor_return` | Small-minus-big return spread |
+| HML | `value_factor_return` | High-minus-low book-to-market return spread |
+| RF | `risk_free_rate` | One-month Treasury bill return |
+| Derived | `market_return` | `market_excess_return + risk_free_rate` |
+
+For July 1926, Agric is `0.0236`, market excess return is `0.0289`, the risk-free rate is `0.0022`,
+and total market return is `0.0311`. On 1 July 1926, daily Agric is `0.0056`.
+
+## Validation and findings
+
+`results/validation_report.json` reports dimensions, date coverage, dtypes, missing values by column,
+duplicates, extrema, sentinel counts, shared monthly dates and raw-to-clean sample comparisons.
+The script compares **every selected raw cell** with its processed equivalent and checks CSV round trips.
+The three `*_column_statistics.csv` reports contain per-column counts, missingness and return statistics.
+
+- Both industry datasets have the same 49 columns. All three date indexes are unique and sorted.
+- Monthly industry returns and factors share all 1,203 dates; neither monthly series has missing months.
+- Monthly industries retain 2,868 missing cells. Daily industries retain 67,250. Factors have none.
+  All observed sentinels in the selected tables are `-99.99`; support for `-999` is also implemented.
+- Monthly industry returns range from −62.08% to +300%; daily returns range from −53.62% to +150%.
+  There are no industry total returns below −100%, no infinities and no entirely missing rows.
+- `results/suspicious_observations.csv` lists 66 monthly and 261 daily review flags. Thresholds are
+  absolute returns above 50% monthly or 20% daily. These are investigation heuristics, not deletion
+  criteria. For example, Paper's August 1932 return of +300% is retained exactly as supplied.
+- There are 1,158 weekend daily rows. They are preserved as source observations; an independent
+  historical exchange-calendar audit is outside this ingestion task.
+- The heatmap uses 432 months from January 1990 through December 2025 with no missing industry cells.
+  Its temporary sample does not restrict any saved historical dataset.
+
+The notebook contains three charts: full-history market monthly returns, representative industry
+monthly returns, and the 1990–2025 industry correlation heatmap. PNG copies are saved in `results/`.
+It also reports the weighting distinction: value weighting gives larger firms more influence;
+equal weighting gives smaller firms greater relative influence than value weighting.
+
+## Limitations, provenance and usage
+
+The library can revise historical observations. Its January 2025 release changed from CRSP FIZ
+to CIZ; see the [library's methodology notice](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html).
+The risk-free series changes source in June 2024; see the [factor documentation](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_factors.html).
+Industry classifications and constituent availability vary historically; see the [industry construction details](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_49_ind_port.html).
+Early missing industries mean full-history statistics use unequal observation counts.
+The downloaded data are a revised historical snapshot, not point-in-time availability data.
+Rounded source daily and monthly series need not compound to identical values.
+
+The source carries copyright notices naming Eugene F. Fama and Kenneth R. French. No explicit
+dataset reuse or redistribution license was identified in the reviewed library and methodology pages.
+Public accessibility is not treated as a grant of unrestricted redistribution rights. Preserve attribution
+and consult the source before public redistribution or commercial reuse. This project does not
+relicense the data. `.gitignore` excludes local raw and processed data from version control by default.
+
+Extreme returns are flagged but have not been independently adjudicated. Beyond those review items,
+no data ingestion or notebook cell execution blockers remain. Task 1 did not include backtests.
+Task 2 below adds financial baselines and reporting periods; neither task includes ML models,
+supervised prediction labels, portfolio optimization, macroeconomic integration or dashboards.
+
+## Task 2: fixed financial baselines
+
+The default configuration uses 49 value-weighted industry portfolios, K=5, six-month compounded
+momentum and quarterly rebalancing. At a December decision date, July–December returns determine
+the next January–March holdings. Equal weights are assigned at quarter starts and drift thereafter.
+The other baselines are equal weights across all 49 industries at quarterly starts and the supplied
+total market return. The study preserves all 432 months from January 1990 through December 2025.
+Earlier data supply lookbacks. Development (1990–2009), validation (2010–2014) and historical
+evaluation (2015–2025) are reporting partitions; no parameters are optimized on evaluation results.
+
+With the Task 1 environment active, run from the project root:
+
+```bash
+python src/backtest.py
+python src/evaluation.py
+python -m unittest discover -s tests -v > results/baseline/test_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/02_momentum_baseline.ipynb
+jupyter lab notebooks/02_momentum_baseline.ipynb
+```
+
+The delivered execution log includes 19 new baseline tests and seven existing preprocessing tests.
+All passed. The executed notebook includes direct checks against the source CSVs. `evaluation.py`
+uses a noninteractive Matplotlib backend, so it also renders figures without a graphical desktop.
+In a restricted runtime, writable `MPLCONFIGDIR`, `XDG_CACHE_HOME`, `IPYTHONDIR` and
+`JUPYTER_RUNTIME_DIR` may be supplied as environment variables; these only relocate runtime caches.
+
+Run `python src/backtest.py --help` for configurable start/end dates, K, lookback, illustrative
+cost rates and output directory. For an intentionally different configuration, use a separate
+`--output-dir` and pass the same directory to `evaluation.py`. The required delivered notebook
+and independent reference checks describe the default configuration. Quarterly holding frequency
+is explicit in `DEFAULT_CONFIG`; unsupported holding frequencies fail rather than silently changing
+the accounting. Do not use the historical evaluation period to search for better parameters.
+
+### Baseline outputs
+
+All generated files are in `results/baseline/`:
+
+| File | Contents |
+|---|---|
+| `config.json` | Fixed parameters, period boundaries and processed input SHA-256 checksums |
+| `monthly_portfolio_returns.csv` | 432 rows per strategy, gross and 10/25-bps net returns, RF, market, decision and holding dates |
+| `quarterly_portfolio_returns.csv` | 144 rows per strategy, consistent compounded quarterly returns |
+| `quarterly_selections.csv` | Ranked top-K names, momentum scores, initial/end weights and realized quarterly outcomes |
+| `portfolio_weights.csv` | Each holding's initial, beginning-month and ending-month weights plus realized monthly return |
+| `turnover.csv` | Drift-based one-way turnover, gross risky notional, initial-formation indicator and assumed fee fractions |
+| `strategy_performance.csv` | Monthly-primary and quarterly-comparison metrics for four periods and cost scenarios |
+| `momentum_diagnostics.csv` | Precision@K, selected-name hit counts, turnover and consecutive-shortlist overlap |
+| `industry_selection_frequency.csv` | Selection counts for every industry, including zero counts, in every period |
+| `eligibility_exclusions.csv` | Lookback exclusions; empty for the delivered study |
+| `excluded_holding_periods.csv` | Incomplete holding quarters; empty for the delivered study |
+| `reference_comparison.csv` | Calculated versus supplied quarterly reference values and rounding differences |
+| `accounting_validation.json` | Monthly/quarterly reconciliation and weight/reference checks |
+| `run_validation.json` | Final input-preservation checks, test counts, notebook execution and visual-review evidence |
+| `baseline_summary.md` | Financial findings, complete formulas, accounting conventions and limitations |
+| `01_*.png` through `08_*.png` | Eight requested evaluation-period visualizations |
+| `annual_returns_evaluation.csv` | Compounded calendar-year gross returns behind the annual-return plot |
+| `test_execution.log`, `notebook_execution.log` | Test and notebook execution evidence |
+
+Stored returns, weights, fractions and fee rates are decimals. CSV precision is 12 decimal places.
+All input files under `data/raw/` and `data/processed/` are unchanged. Monthly industry data alone
+drive selection and holdings; daily returns are not used for this baseline.
+All 23 notebook code cells executed without cell errors and embedded all eight figures. The notebook
+command exited successfully; the restricted runtime logged a process-enumeration permission warning
+during kernel shutdown after execution. This did not affect the calculations or saved outputs.
+
+### Accounting and costs
+
+Momentum uses exactly six complete calendar months through the decision date. Ties break by
+ascending industry identifier. Missing lookback observations exclude that industry, with a logged
+reason. Too few eligible names causes failure. Future holding returns never determine selections.
+Missing realized returns cause failure rather than hindsight substitution. Incomplete quarters are
+explicitly excluded; internal calendar gaps cause failure to avoid a discontinuous wealth series.
+
+Within a quarter, each industry's dollar holding compounds independently. Monthly portfolio
+returns follow aggregate wealth, with no monthly rebalance. The compounded monthly portfolio
+return is verified against the initial-weighted average of industry quarterly returns.
+
+One-way turnover is half the sum of absolute changes between drifted and target weights, including
+residual cash. Initial formation from cash is 100% turnover and is charged. Subsequent full replacement
+also has 100% turnover. Gross risky traded notional counts buys and sells separately and generally
+equals twice one-way turnover after formation. The quoted 10/25 bps apply **once to one-way turnover**.
+For cost rate c and turnover T, the wealth haircut is cT; first-month net return is
+`(1 - c*T) * (1 + gross_return) - 1`. This is a proportional target-weight approximation; it does not
+solve for exact post-fee share trades. It is not an observed execution cost. The published market
+benchmark is shown without modeled trading costs.
+
+One continuous simulation starts in 1990. Reporting windows rebase wealth but preserve preceding
+holdings and actual turnover at their starts. No new cash-entry fee is invented at a split boundary.
+
+### Metrics and verified findings
+
+For N observations and f=12 monthly or f=4 quarterly, CAGR is `product(1+r) ** (f/N) - 1`.
+Volatility uses sample standard deviation times `sqrt(f)`. Sharpe uses the mean of `r-RF` divided
+by its sample standard deviation, times `sqrt(f)`. Sortino uses the same mean divided by
+`sqrt(mean(min(r-RF,0)**2))`, times `sqrt(f)`; the denominator includes every observation.
+Quarterly RF compounds the three monthly RF observations. Drawdown includes initial wealth of 1.
+Positive-quarter and market-outperformance percentages always use complete calendar quarters.
+Undefined ratios are NaN. Full conventions are in `results/baseline/baseline_summary.md`.
+
+For January 2015–December 2025, gross monthly-frequency results are:
+
+| Strategy | CAGR | Annualized volatility | Sharpe | Final wealth from $100 |
+|---|---:|---:|---:|---:|
+| Top-5 momentum | 13.62% | 21.22% | 0.618 | $407.42 |
+| Equal-weight 49 industries | 11.57% | 16.57% | 0.631 | $333.39 |
+| Broad market | 13.32% | 15.54% | 0.764 | $395.52 |
+
+All supplied quarterly references match within their rounding tolerances. Monthly and quarterly
+volatility/Sharpe differ because their sampling frequencies differ. First-quarter 2015 selections
+are Trans, Rtail, Clths, Guns and Hlth, with gross return 4.08733%.
+Momentum beats the market in 47.73% of evaluation quarters; Precision@5 is 45.91%.
+Its average one-way turnover is 67.36%. Assumed 10/25-bps costs reduce its CAGR to 13.32%/12.86%.
+Its small gross return advantage over the market comes with higher volatility and a lower Sharpe.
+
+### Interpretation limits
+
+These are research portfolios, not directly tradable ETFs. The input history is a revised snapshot.
+Month-end labels are not verified publication timestamps; next-quarter execution assumes the signal
+can be acted upon then, without an established historical publication-lag adjustment. Transaction
+costs are assumed, not observed. Taxes, implementation fees, impact and liquidity are not modeled.
+Historical evaluation performance is not evidence of guaranteed future returns. No ML models,
+supervised labels, ML feature engineering, volatility forecasting, regime detection, macroeconomic
+integration or portfolio optimization are implemented. Task 2 stops at the baseline evaluation.
+
+## Task 3: financial feature engineering and supervised datasets
+
+Task 3 constructs inputs and outcomes for a future opportunity classifier and risk regressor. It does
+not train models, fit preprocessing estimators, select features, change strategies or run ML backtests.
+The existing monthly/daily industry datasets, monthly factors, baseline outputs and prior tests remain
+unchanged. The acquisition manifest gains one daily-factor entry; its three prior entries are preserved.
+
+### Reproduction
+
+From the project root, with the existing virtual environment active:
+
+```bash
+python src/download_data.py
+python src/preprocess_data.py --daily-factors-only
+python src/build_ml_dataset.py
+python -m unittest discover -s tests -v > results/features/test_execution.log 2>&1
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/03_feature_engineering.ipynb
+jupyter lab notebooks/03_feature_engineering.ipynb
+```
+
+For a fresh project, run `python src/preprocess_data.py` after downloading to process all four sources.
+For an existing Task 1/2 project, `--daily-factors-only` leaves the original cleaned files and validation
+reports untouched. The downloader reuses the three existing ZIPs without downloading them again.
+No new package dependencies were required.
+
+The daily-factor CSV contains 26,338 rows and five data columns, from 1926-07-01 through 2026-09-30.
+Its raw header identifies the 202609 CRSP database. Dates align exactly with daily industry returns
+both over full history and over the 9,067 reference dates in 1990–2025. All values are decimals,
+there are no missing values or duplicate dates, and `market_return = market_excess_return + risk_free_rate`.
+Raw structure, conversion comparisons, checksums and calendar alignment are recorded in
+`results/features/daily_factor_validation.json`. The existing parser selects the daily table by its
+header and date format, not fixed row offsets. No missing market return is forward-filled.
+
+### Panels and feature contract
+
+`data/processed/industry_ml_panel.csv` has **21,168 rows × 34 columns**, with one observation per
+industry and month-end decision date. There are 49 industries and 432 dates from 1990-01-31 through
+2025-12-31. `industry_ml_quarterly.csv` contains the **7,056 × 34** quarter-end subset, including
+ineligible final-period observations with explicit flags. Earlier history supplies rolling windows.
+
+Only **15 unique raw features** are model inputs: 14 numeric predictors plus categorical `industry`.
+The industry identifier is also part of the panel key; it is not numerically or ordinally encoded.
+The 34 output columns include identifiers, targets, date/split metadata, coverage counts and eligibility
+flags. More panel columns do not imply more features. The exact model lists are:
+
+```python
+OPPORTUNITY_FEATURES = [
+    "momentum_1m", "momentum_6m", "momentum_12_1", "volatility_63d",
+    "volatility_ratio_21_252", "drawdown_252d", "beta_252d",
+    "market_momentum_3m", "market_volatility_63d", "market_breadth_3m",
+    "smb_3m", "hml_3m", "industry"
+]
+RISK_FEATURES = [
+    "volatility_21d", "volatility_63d", "volatility_252d",
+    "volatility_ratio_21_252", "drawdown_252d", "beta_252d",
+    "market_volatility_63d", "industry"
+]
+```
+
+`feature_manifest.json` also defines opportunity ablation groups A (momentum and identity), B
+(industry risk), and C (market context), and future experiment lists A, A+B and A+B+C. No ablation
+experiment is performed. It separately lists identifiers, targets, evaluation metadata and every
+column prohibited as a model input. `feature_dictionary.csv` documents all 15 features' formulas,
+financial meanings, source files, windows, units, model memberships and missing-value rules.
+
+Key conventions:
+
+- `momentum_6m` compounds t−5 through t. `momentum_12_1` compounds **11 monthly returns**,
+  t−11 through t−1; a December 2019 decision uses January–November 2019.
+- Historical volatilities use sample standard deviation (`ddof=1`) times sqrt(252), with exactly
+  21, 63 or 252 complete daily observations. The 21/252 ratio is unitless; a zero denominator yields NaN.
+- Drawdown uses the latest 252 observations and initial wealth 1, returning a nonpositive decimal.
+- Beta uses 252 aligned daily pairs of industry-minus-RF and market-minus-RF returns, sample
+  covariance divided by sample market variance. Missing pairs or zero/nonfinite variance yield NaN.
+- Daily historical windows use the union of the source dates, keeping mismatches missing rather
+  than dropping dates to extend a lookback. No imputation is performed.
+- Market momentum compounds the latest three monthly total returns. Market volatility uses
+  63 daily total market returns. Breadth counts strictly positive compounded three-month returns
+  among industries with complete windows; eligible counts are audit metadata only.
+- `smb_3m` and `hml_3m` sum three monthly factor spreads; they are not compounded portfolio returns.
+
+### Targets and daily coverage
+
+Future industry and total market returns compound the next three complete calendar months after
+the decision month. `future_excess_return_3m` is industry return minus market return. Strictly greater
+industry return gives `target_outperformance=1`; a tie gives 0; a missing outcome stays missing.
+
+`target_volatility_3m` is the sample standard deviation of industry daily returns inside that future
+calendar window times sqrt(252). Actual eligible windows contain **59–65 reference trading dates**,
+not a fixed 63. The daily market-factor calendar must reach the endpoint or later, include all three
+months and at least two dates. Industry returns must be valid on every reference date, with no extra
+industry dates absent from the reference. Coverage counts and failure reasons are metadata. A date
+missing from both source files cannot be independently detected without an external calendar audit.
+
+`target_start_date` is strictly after `decision_date`. No target value uses an outcome after
+2025-12-31, even though newer returns are available in the downloaded files. October–December 2025
+features are retained, but all five future-outcome fields are missing and supervised eligibility is false.
+
+### Outcome-based partitions and eligibility
+
+All industries on one decision date have the same temporal `split`. A target must lie entirely within
+its partition. `eligible_opportunity` additionally requires complete opportunity features and its class
+label; `eligible_risk` requires complete risk features and its volatility target. `eligible_supervised`
+is the intersection. `exclusion_reason` records why a row cannot be used. **Filter eligibility and split,
+then select the explicit model feature list**; do not feed every panel column to an estimator.
+
+| Split | Allowed target dates | Actual monthly decision dates | Eligible monthly rows | Eligible quarterly rows |
+|---|---|---|---:|---:|
+| `train` | 1990-01-01–2009-12-31 | 1990-01-31–2009-09-30 | 11,613 | 3,871 |
+| `validation` | 2010-01-01–2014-12-31 | 2009-12-31–2014-09-30 | 2,842 | 980 |
+| `historical_evaluation` | 2015-01-01–2025-12-31 | 2014-12-31–2025-09-30 | 6,370 | 2,156 |
+
+Quarterly training decisions start in March 1990; the validation/evaluation first decisions are December
+2009/2014. The requested panel starts in January 1990, so the earliest training target actually starts
+in **February 1990**. No December 1989 decision row is created.
+
+October and November 2009 and 2014 are `purged_boundary`: 196 monthly rows, zero quarterly rows.
+October–December 2025 are `excluded_after_cutoff`: 147 monthly rows, including 49 quarterly rows.
+Temporal purge rows remain auditable in the full panel but are never eligible training/evaluation rows.
+There are no missing numeric historical features. The 147 missing classification targets and 147 missing
+volatility targets arise entirely from the final cutoff. All other target windows are complete.
+
+CSV loading example (no model fitting):
+
+```python
+import json
+from pathlib import Path
+import pandas as pd
+
+manifest = json.loads(Path("results/features/feature_manifest.json").read_text())
+panel = pd.read_csv(
+    "data/processed/industry_ml_panel.csv",
+    parse_dates=["decision_date", "target_start_date", "target_end_date"],
+    dtype={"industry": "category", "target_outperformance": "Int64"},
+)
+train = panel.loc[panel["split"].eq("train") & panel["eligible_opportunity"]]
+X = train[manifest["opportunity_features"]]
+y = train[manifest["classification_target"]]
+```
+
+### Task 3 outputs and descriptive findings
+
+`results/features/` contains the requested dictionary, manifest, split summary, validation report,
+training-only correlation matrix, class balance, summary and charts. Supporting artifacts include:
+
+- `daily_factor_validation.json` and daily-factor column statistics.
+- `feature_window_audit.csv`, `missing_values.csv`, `high_correlation_pairs.csv`.
+- `training_descriptive_statistics.csv`, `training_industry_outperformance.csv`.
+- `worked_examples.json` with three independent actual-data calculations.
+- `baseline_class_balance_comparison.json` reconciling Task 2 quarterly outcomes.
+- `build_execution.log`, `test_execution.log`, `notebook_execution.log` and `run_validation.json`.
+
+All eight discovery charts use **training data only**: feature distributions, correlations, class balance,
+industry outperformance rates, future-volatility distribution, historical-versus-future volatility,
+representative rolling betas and market breadth. Validation/evaluation inspection is restricted to
+coverage, integrity and requested descriptive reporting.
+
+Training correlations above 0.85 are volatility_21d versus volatility_63d (**0.8994**) and
+volatility_63d versus volatility_252d (**0.8554**). All features are retained. Monthly class-1 rates are
+50.2626% training, 51.7241% validation and 45.4474% historical evaluation. Training future-volatility
+mean is 0.218575, median 0.182894 and 5th–95th percentiles 0.098158–0.459681, all annualized decimals.
+
+Across the same 44 completed evaluation quarters used in Task 2, the universe outperformance rate
+is **46.3358%**, compared with momentum Precision@5 of **45.9091%**. Industry and market returns
+reconcile on the same decisions and target windows. Uniform random selection has this expected
+unconditional hit rate, but random selection is not the primary investment benchmark. The comparison
+is descriptive, not a significance claim or feature-tuning signal.
+
+The three notebook examples are Banks at 1990-01-31, Oil at 2008-09-30 and Softw at 2019-12-31.
+Their future windows contain 61, 64 and 62 trading dates, respectively. The notebook recomputes
+momentum, risk, beta, context and targets from actual historical inputs.
+
+### Verification and limits
+
+All **58 tests pass**: the 26 existing tests plus 32 feature/target tests. Tests cover exact windows,
+compounding, aligned excess-return beta, risk formulas, zero/invalid inputs, future-return/factor
+perturbations, missing outcomes, strict tie rules, target coverage, split purging and the 2025 cutoff.
+The 22 notebook code cells execute with no cell errors and embed eight charts. The runtime reports
+a sandbox process-enumeration warning during kernel shutdown after successful execution; saved
+outputs are complete. Original source/processed file checksums and baseline artifacts remain intact.
+
+Adjacent monthly targets overlap, and contemporaneous industries share shocks. These rows are
+not statistically independent. Future work must preserve temporal grouping and avoid random row
+splits or fitting transformations on the entire panel. Task 3 fits no scaler, imputer, encoder, feature selector or
+model. The 2015–2025 period is historical evaluation already inspected in Task 2.
+
+Industry portfolios are research portfolios rather than directly tradable ETFs. The historical snapshot
+is revised; month-end labels are assumed usable at decision dates, while actual historical publication
+timestamps remain unverified. All supervised targets stop at December 2025. No additional features,
+ML training, HAR/GARCH fitting, optimization, new strategy or ML backtest is included in Task 3.
+
+## Task 4: opportunity prediction and frozen-model portfolio evaluation
+
+The completed experiment is documented in [the results report](results/opportunity/opportunity_summary.md)
+and [the executed notebook](notebooks/04_opportunity_modeling.ipynb). All calculations use the existing
+downloaded financial datasets. Task 4 acquires no additional data and does not overwrite Task 1–3 data,
+baseline results, feature artifacts or existing tests.
+
+### Reproduce Task 4 from the project root
+
+Use the delivered source/processed data and existing baseline/feature artifacts, or reproduce Tasks 1–3
+first using their instructions above. Retaining the original data snapshot is necessary for exact results.
+Use the locked environment for matching model behavior: scikit-learn 1.9.1, XGBoost 3.4.1, NumPy 2.5.5,
+pandas 3.1.1, SciPy 1.18.1 and joblib 1.6.0. The pure-L2 setting uses the scikit-learn 1.9 `l1_ratio=0`
+API; older sklearn releases need a compatible environment, not an unrecorded parameter substitution.
+
+```bash
+source .venv/bin/activate
+python -m pip check
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -u src/train_opportunity_models.py --stage train > results/opportunity/training_execution.log 2>&1
+python -u src/train_opportunity_models.py --stage evaluate > results/opportunity/evaluation_execution.log 2>&1
+python -u src/opportunity_backtest.py > results/opportunity/backtest_execution.log 2>&1
+python -m unittest discover -s tests -v > results/opportunity/test_execution.log 2>&1
+python -m ipykernel install --prefix .venv --name sector-rotation --display-name "Python (sector-rotation)"
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=sector-rotation --ExecutePreprocessor.timeout=180 notebooks/04_opportunity_modeling.ipynb > results/opportunity/notebook_execution.log 2>&1
+```
+
+The delivered run additionally redirected `MPLCONFIGDIR`, `XDG_CACHE_HOME`, `IPYTHONDIR` and
+`JUPYTER_RUNTIME_DIR` to writable workspace scratch directories. These are environment conveniences,
+not modeling parameters. The notebook reads completed results and verifies predictions; it does not
+rerun training. Repeating the train stage replaces Task 4 outputs with the same prescribed experiment;
+the historical evaluation must not be used to change the experiment. Timestamps and serialized bytes
+may differ across environments; configurations, source hashes and fit-data hashes are recorded.
+
+Official implementation references: [scikit-learn LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html),
+[ColumnTransformer](https://scikit-learn.org/stable/modules/generated/sklearn.compose.ColumnTransformer.html),
+and [XGBoost Python API](https://xgboost.readthedocs.io/en/stable/python/python_api.html).
+
+### Inputs, chronology and selection
+
+The authoritative input contract is `results/features/feature_manifest.json`. Group A contains
+`momentum_1m`, `momentum_6m`, `momentum_12_1`, `industry`. Group B adds `volatility_63d`,
+`volatility_ratio_21_252`, `drawdown_252d`, `beta_252d`. Group C adds `market_momentum_3m`,
+`market_volatility_63d`, `market_breadth_3m`, `smb_3m`, `hml_3m`. These are exactly 4/8/13 raw
+features. Industry is an unordered category encoded inside each pipeline. No future outcomes, target,
+date, split or audit field enters either classifier. Outcome metadata is joined after prediction.
+
+| Use | Permitted outcome years | Eligible monthly rows | Eligible quarterly rows |
+|---|---|---:|---:|
+| Candidate fitting | 1990–2009 | 11,613 | 3,871 (not used for fitting) |
+| Validation selection | 2010–2014 | 2,842 (used only in final refit) | 980 / 20 quarters |
+| Frozen historical evaluation | 2015–2025 | 6,370 (not fitted) | 2,156 / 44 quarters |
+
+Final fitting combines 14,455 monthly training and validation rows. All target windows must stay
+inside their partition; all outcomes end by December 2025. Candidate fit decisions end September 2009;
+final refit decisions end September 2014. Evaluation decisions span December 2014–September 2025,
+and portfolio holding periods span January 2015–December 2025. Monthly targets overlap; neither
+monthly rows nor contemporaneous industries constitute independent observations.
+
+The 36 candidates are 12 Logistic Regression fits (four C values per group) and 24 XGBoost fits
+(eight shallow-tree settings per group). `experiment_config.json` is written before fitting.
+Selection maximizes mean quarterly Precision@5, with lower log loss as the tie-breaker; an exact
+remaining tie resolves by candidate identifier. `selected_model_configs.json` is written before refit
+and evaluation. Models and inputs are checksum-verified before the evaluation-only stage.
+
+| Family | A: momentum | B: add risk | C: add context | Selected configuration |
+|---|---:|---:|---:|---|
+| Logistic Regression | 52% | **63%** | 58% | B, C=0.01, pure L2, lbfgs |
+| XGBoost | 57% | **61%** | 60% | B, depth=3, trees=200, learning rate=0.03 |
+
+These are validation Precision@5 values for the best prescribed candidate in each group. Logistic
+Regression is the overall preferred configuration, selected before evaluation. LR uses numerical
+StandardScaler and industry OneHotEncoder; XGBoost uses numerical passthrough and the same categorical
+encoding. XGBoost fixed settings include min_child_weight=10, subsample=0.8, colsample_bytree=0.8,
+reg_lambda=5, binary:logistic, logloss, seed=42 and one CPU worker. No resampling, class weighting,
+probability calibration, optimized threshold, extra predictor or retraining schedule is used.
+
+### Historical results and interpretation
+
+| Metric | Logistic Regression | XGBoost | Momentum |
+|---|---:|---:|---:|
+| Precision@5 | 48.18% | 47.73% | 45.91% |
+| Pooled ROC-AUC | 0.4983 | 0.5010 | — |
+| Mean within-quarter ROC-AUC | 0.5339 | 0.5236 | — |
+| Mean within-quarter Spearman | 0.0587 | 0.0329 | — |
+| Gross CAGR | 16.35% | 12.38% | 13.62% |
+| CAGR at 10 bps | 16.08% | 12.10% | 13.31% |
+| CAGR at 25 bps | 15.68% | 11.66% | 12.85% |
+| Gross annualized volatility | 18.84% | 21.35% | 21.22% |
+| Gross Sharpe | 0.799 | 0.565 | 0.618 |
+| Gross maximum drawdown | −22.09% | −34.86% | −25.24% |
+| Mean quarterly turnover, cash start | 57.81% | 64.34% | 67.82% |
+
+The broad market has 13.32% CAGR, 15.54% volatility and 0.764 Sharpe. Equal-weight 49 industries
+has 11.57% gross CAGR (11.54%/11.51% at 10/25 bps). Full monthly-primary and quarterly-secondary
+metrics, class confusion counts and selection frequencies are saved in CSVs. Both ML models have
+zero undefined quarterly AUC or Spearman dates. Classification uses the fixed 0.5 threshold.
+
+The slightly higher shortlist hit rates represent five and four extra hits out of 220 selections.
+Pooled discrimination remains near chance. Logistic Regression's better ranking coincides with
+higher realized wealth, whereas XGBoost's does not; payoff magnitudes and timing matter. Neither
+the small ranking differences nor the larger realized return differences establish significance.
+Both ML strategies have lower turnover than momentum but remain concentrated and more volatile
+than the market. XGBoost does not provide incremental benefit over LR in this experiment.
+
+Adding historical risk improves best-per-group validation Precision@5; adding market context
+does not. A shared context variable adds a common offset to fixed additive LR logits and therefore
+cannot directly alter within-date rankings. Refitting may change other coefficients. XGBoost can
+learn context interactions. The LR model's largest numerical coefficient is 12–1 momentum (+0.1244
+per development SD); six-month momentum is negative conditional on the other inputs (−0.0810).
+These are associations, not causal effects. XGBoost industry dummy gain sums to 79.46%; this
+49-column aggregate is not directly comparable to a single numeric feature's opportunity to split.
+Validation-only permutation effects are small and sometimes negative; none caused feature removal.
+
+Both models show aggregate overconfidence in evaluation: predicted-class confidence exceeds
+accuracy by 3.31/3.74 percentage points, and ten-bin ECE is 0.0422/0.0450. Mean probabilities
+(0.5055/0.5084) exceed the observed outperformance fraction (0.4634). Bin counts, reliability curves
+and Brier/log-loss metrics are reported; sparse bins and dependence limit calibration conclusions.
+
+### Accounting, examples and delivered files
+
+`backtest.run_backtest` has one optional `additional_allocations` argument. Existing defaults and
+accounting remain intact. All four active portfolios start from cash in January 2015, select and
+rebalance quarterly, then allow monthly weight drift. Fees follow Task 2: one-way turnover is half
+the absolute change in risky plus cash weights; fee=c×turnover, deducted before the first month's
+gross return. Initial turnover is 1. The market is an uncharged benchmark. Gross baseline returns
+match the original continuous-history results; only the January 2015 fee changes. The saved
+reconciliation verifies terminal-wealth ratio `(1−c)/(1−c×original_first_turnover)` and unchanged
+later monthly net returns. Prior baseline files are untouched.
+
+Three example holding quarters were fixed before evaluation:
+
+| Holding quarter | LR five selected industries | LR gross return | XGB gross return | Market return |
+|---|---|---:|---:|---:|
+| 2015 Q1 | Ships, Trans, Guns, Hlth, LabEq | 6.08% | 1.23% | 1.70% |
+| 2020 Q1 | LabEq, Guns, ElcEq, Chips, Toys | −21.82% | −30.60% | −20.20% |
+| 2025 Q4 | Smoke, Banks, Fin, Aero, Guns | 1.07% | −0.33% | 2.48% |
+
+The notebook and `worked_prediction_examples.csv` contain both models' five holdings, probabilities,
+historical features, actual industry outcomes, and gross/net portfolio comparisons for each example.
+
+New code: `src/train_opportunity_models.py`, `src/opportunity_backtest.py`,
+`tests/test_opportunity_models.py`, `notebooks/04_opportunity_modeling.ipynb`.
+Modified existing files: `src/backtest.py` (optional allocation input) and this README.
+
+`results/opportunity/` contains all requested outputs plus:
+
+- Four serialized pipelines: two training-only candidates and two final frozen models.
+- `model_provenance.json`, `evaluation_audit.json`, `portfolio_validation.json`, `run_validation.json`.
+- Validation and evaluation predictions, per-quarter metrics, best-per-group ablation results.
+- Monthly/quarterly portfolio returns, holdings/weights, turnover and industry selection counts.
+- Calibration bins/summary, baseline reconciliation and three worked examples.
+- Nine PNG charts and execution logs for training, evaluation, backtesting, tests and notebook.
+
+All **78 tests pass** (58 existing plus 20 new synthetic tests). The notebook executes all 19 code
+cells without cell errors and embeds nine charts. A sandbox process-enumeration warning occurs
+during kernel shutdown after successful execution; notebook outputs are saved and nbconvert exits
+successfully. Preservation hashes verify the earlier data, tests, baseline and feature results.
+
+Only 20 validation quarters support 36 candidates, with overlapping and correlated outcomes.
+The historical evaluation period has already been inspected for baselines. French portfolios are
+revised research series with unverified publication-time availability and are not executable ETFs.
+Labels through December 2014 are assumed available for January 2015 deployment. Costs are
+illustrative; capacity, taxes and execution timing are unmodeled. These remain research limitations.
+Task 4 stops here: no volatility forecasting, macro integration, optimizer or subsequent phase is added.
+# Task 3: financial features and supervised datasets
+
+Monthly panel: 21,168 observations, 432 decision dates, 49 industries. Quarterly panel: 7,056 observations. Both retain excluded rows with eligibility flags.
+
+Exactly 15 raw features: 14 numeric and the original categorical industry identifier. Opportunity uses 13; risk uses 8. No model or preprocessing estimator is fitted.
+
+## Chronological partitions
+
+| Frequency | Split | Decision dates | Rows | Eligible both models | First decision | Last decision |
+|---|---|---:|---:|---:|---|---|
+| monthly | train | 237 | 11613 | 11613 | 1990-01-31 | 2009-09-30 |
+| monthly | purged_boundary | 4 | 196 | 0 | 2009-10-31 | 2014-11-30 |
+| monthly | validation | 58 | 2842 | 2842 | 2009-12-31 | 2014-09-30 |
+| monthly | historical_evaluation | 130 | 6370 | 6370 | 2014-12-31 | 2025-09-30 |
+| monthly | excluded_after_cutoff | 3 | 147 | 0 | 2025-10-31 | 2025-12-31 |
+| quarterly | train | 79 | 3871 | 3871 | 1990-03-31 | 2009-09-30 |
+| quarterly | validation | 20 | 980 | 980 | 2009-12-31 | 2014-09-30 |
+| quarterly | historical_evaluation | 44 | 2156 | 2156 | 2014-12-31 | 2025-09-30 |
+| quarterly | excluded_after_cutoff | 1 | 49 | 0 | 2025-12-31 | 2025-12-31 |
+
+Target periods must lie entirely in training (1990-01-01–2009-12-31), validation (2010-01-01–2014-12-31), or historical evaluation (2015-01-01–2025-12-31). October/November 2009 and 2014 decisions are purged. December decisions move to the next partition. The first requested decision is January 1990, so the first training target starts February 1990. October–December 2025 decisions retain features but have no targets; no 2026 outcomes are used.
+
+## Exact feature lists
+
+Opportunity: momentum_1m, momentum_6m, momentum_12_1, volatility_63d, volatility_ratio_21_252, drawdown_252d, beta_252d, market_momentum_3m, market_volatility_63d, market_breadth_3m, smb_3m, hml_3m, industry.
+
+Risk: volatility_21d, volatility_63d, volatility_252d, volatility_ratio_21_252, drawdown_252d, beta_252d, market_volatility_63d, industry.
+
+## Training-only correlation findings
+
+- volatility_21d / volatility_63d: Pearson r = 0.8994.
+- volatility_63d / volatility_252d: Pearson r = 0.8554.
+
+These are flags, not feature-removal decisions. All specified predictors are retained. Shared market features repeat across industries; panel observations are dependent.
+
+## Class balance
+
+| Frequency | Split | Observations | Class 1 rate |
+|---|---|---:|---:|
+| monthly | train | 11613 | 50.2626% |
+| monthly | validation | 2842 | 51.7241% |
+| monthly | historical_evaluation | 6370 | 45.4474% |
+| quarterly | train | 3871 | 49.9613% |
+| quarterly | validation | 980 | 51.6327% |
+| quarterly | historical_evaluation | 2156 | 46.3358% |
+
+Across the same 44 complete 2015–2025 quarters, the unconditional universe rate is 46.3358%, versus momentum Precision@5 of 45.9091%. The unconditional rate is the expected hit rate of uniform random selection; random selection is not the primary investment benchmark. This is descriptive, not evidence of significance or a new strategy.
+
+## Training future-volatility distribution
+
+- count: 11613.000000
+- mean: 0.218575
+- std: 0.128335
+- min: 0.045377
+- 5%: 0.098158
+- 25%: 0.137150
+- 50%: 0.182894
+- 75%: 0.257000
+- 95%: 0.459681
+- max: 1.586310
+
+Volatility is an annualized decimal (0.25 means 25%). Windows use actual daily reference dates, not a fixed 63-day count.
+
+## Missingness and coverage
+
+Numeric feature missing cells: 0. Missing classification targets: 147; missing risk targets: 147. Reasons and eligible industry/trading-day counts remain audit metadata, never predictors.
+
+Historical daily windows use the union of source industry and factor dates; any missing entry remains NaN. Beta needs 252 exact aligned pairs. No forward-fill or dropping invalid dates to extend a window. Zero volatility denominators and zero market variance yield NaN. All observed source dates align in this snapshot.
+
+Future volatility requires reference-calendar coverage through the target calendar endpoint, observations in all three months, at least two dates, no extra industry dates outside that reference and valid industry returns on every reference date. Reference availability after an endpoint can certify calendar completeness, but no post-end return value enters the target. A missing reference trading day cannot be detected independently if absent from both files; no external exchange-calendar audit is claimed.
+
+## Three worked historical checks
+
+- 1990-01-31 Banks: momentum_6m=-0.187068, momentum_12_1=0.124773, beta_252d=1.012871; target 1990-02-01–1990-04-30 has 61 daily observations, industry return=-0.036635, market return=0.014196, class=0, future volatility=0.133262.
+- 2008-09-30 Oil: momentum_6m=-0.118085, momentum_12_1=-0.018731, beta_252d=0.925484; target 2008-10-01–2008-12-31 has 64 daily observations, industry return=-0.176197, market return=-0.221562, class=1, future volatility=0.977559.
+- 2019-12-31 Softw: momentum_6m=0.104528, momentum_12_1=0.357240, beta_252d=1.212742; target 2020-01-01–2020-03-31 has 62 daily observations, industry return=-0.099418, market return=-0.202001, class=1, future volatility=0.584556.
+
+Detailed raw observations and independent recomputations are in worked_examples.json and the notebook.
+
+## Usage and limitations
+
+Read the panel with industry as an unordered category. Filter the appropriate eligibility flag and split, then select only the model's explicit feature list. Do not use target returns, counts, eligibility flags, split or dates as predictors. No scaler, encoder, imputer or feature selector has been fitted. The 12–1 convention is 11 returns from t−11 through t−1; SMB/HML are three-month sums of spreads.
+
+Adjacent monthly target windows overlap. All industries share many shocks, so neither row-wise independence nor random splitting is appropriate. Training charts and correlations use training rows only. Validation and historical evaluation are inspected only for coverage, integrity and requested descriptive reporting. 2015–2025 was already inspected in Task 2 and is historical evaluation, not an untouched holdout.
+
+Kenneth French portfolios are research portfolios, not directly tradable ETFs. The source is a revised historical snapshot. Month-end labels are assumed available at decisions, but historical publication timestamps are not established. No training, feature selection, additional predictors, strategy changes or ML backtests are implemented.
+{
+  "unique_raw_features": [
+    "momentum_1m",
+    "momentum_6m",
+    "momentum_12_1",
+    "volatility_21d",
+    "volatility_63d",
+    "volatility_252d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_momentum_3m",
+    "market_volatility_63d",
+    "market_breadth_3m",
+    "smb_3m",
+    "hml_3m",
+    "industry"
+  ],
+  "unique_raw_feature_count": 15,
+  "opportunity_features": [
+    "momentum_1m",
+    "momentum_6m",
+    "momentum_12_1",
+    "volatility_63d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_momentum_3m",
+    "market_volatility_63d",
+    "market_breadth_3m",
+    "smb_3m",
+    "hml_3m",
+    "industry"
+  ],
+  "risk_features": [
+    "volatility_21d",
+    "volatility_63d",
+    "volatility_252d",
+    "volatility_ratio_21_252",
+    "drawdown_252d",
+    "beta_252d",
+    "market_volatility_63d",
+    "industry"
+  ],
+  "opportunity_feature_count": 13,
+  "risk_feature_count": 8,
+  "opportunity_ablation_groups": {
+    "A": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry"
+    ],
+    "B": [
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d"
+    ],
+    "C": [
+      "market_momentum_3m",
+      "market_volatility_63d",
+      "market_breadth_3m",
+      "smb_3m",
+      "hml_3m"
+    ]
+  },
+  "future_ablation_experiments": {
+    "A": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry"
+    ],
+    "B": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry",
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d"
+    ],
+    "C": [
+      "momentum_1m",
+      "momentum_6m",
+      "momentum_12_1",
+      "industry",
+      "volatility_63d",
+      "volatility_ratio_21_252",
+      "drawdown_252d",
+      "beta_252d",
+      "market_momentum_3m",
+      "market_volatility_63d",
+      "market_breadth_3m",
+      "smb_3m",
+      "hml_3m"
+    ]
+  },
+  "identifiers": [
+    "decision_date",
+    "industry"
+  ],
+  "categorical_features": [
+    "industry"
+  ],
+  "classification_target": "target_outperformance",
+  "regression_target": "target_volatility_3m",
+  "evaluation_metadata": [
+    "future_industry_return_3m",
+    "future_market_return_3m",
+    "future_excess_return_3m",
+    "breadth_eligible_industries",
+    "target_start_date",
+    "target_end_date",
+    "split",
+    "is_quarter_end",
+    "target_daily_expected_count",
+    "target_daily_valid_count",
+    "opportunity_target_status",
+    "risk_target_status",
+    "eligible_opportunity",
+    "eligible_risk",
+    "eligible_supervised",
+    "exclusion_reason"
+  ],
+  "prohibited_model_inputs": [
+    "decision_date",
+    "breadth_eligible_industries",
+    "future_industry_return_3m",
+    "future_market_return_3m",
+    "future_excess_return_3m",
+    "target_outperformance",
+    "target_volatility_3m",
+    "target_start_date",
+    "target_end_date",
+    "split",
+    "is_quarter_end",
+    "target_daily_expected_count",
+    "target_daily_valid_count",
+    "opportunity_target_status",
+    "risk_target_status",
+    "eligible_opportunity",
+    "eligible_risk",
+    "eligible_supervised",
+    "exclusion_reason"
+  ],
+  "partition_target_boundaries": {
+    "train": [
+      "1990-01-01",
+      "2009-12-31"
+    ],
+    "validation": [
+      "2010-01-01",
+      "2014-12-31"
+    ],
+    "historical_evaluation": [
+      "2015-01-01",
+      "2025-12-31"
+    ]
+  },
+  "eligibility_rule": "Filter eligible_opportunity or eligible_risk, then select the corresponding explicit feature list and target. eligible_supervised is their intersection.",
+  "industry_note": "industry is both an identifier and one categorical raw feature; no fitted encoder",
+  "dates": "1990-01-31 through 2025-12-31 decisions; outcomes stop at 2025-12-31",
+  "target_overlap": "Adjacent monthly targets overlap; same-date industries and adjacent months are not independent.",
+  "quarterly_view": "is_quarter_end; retain excluded rows with eligibility flags"
+}
+# Task 4: opportunity classification and portfolio results
+
+Overall preferred configuration, selected before historical evaluation: **lr_B_C0.01**.
+
+36 predefined candidates (12 Logistic Regression, 24 XGBoost). Training uses 11,613 monthly observations; selection uses 980 rows across 20 validation quarters. Winners are refitted on 14,455 eligible train+validation monthly rows and frozen for 2,156 rows across 44 historical evaluation quarters.
+
+## Best validation candidate in each feature group
+
+| Family | Group | Candidate | Precision@5 | Log loss |
+|---|---|---|---:|---:|
+| logistic_regression | A | lr_A_C0.01 | 52.00% | 0.692663 |
+| logistic_regression | B | lr_B_C0.01 | 63.00% | 0.692023 |
+| logistic_regression | C | lr_C_C0.01 | 58.00% | 0.692393 |
+| xgboost | A | xgb_A_d3_n100_lr0.03 | 57.00% | 0.695911 |
+| xgboost | B | xgb_B_d3_n200_lr0.03 | 61.00% | 0.695926 |
+| xgboost | C | xgb_C_d3_n200_lr0.05 | 60.00% | 0.696942 |
+
+Selection maximizes quarterly top-five hits, then minimizes validation log loss; remaining exact ties sort by candidate identifier. All 36 results are retained.
+
+- logistic_regression: lr_B_C0.01, group B; parameters: `{"C": 0.01, "class_weight": null, "fit_intercept": true, "l1_ratio": 0.0, "max_iter": 5000, "random_state": 42, "solver": "lbfgs", "tol": 1e-06}`.
+- xgboost: xgb_B_d3_n200_lr0.03, group B; parameters: `{"colsample_bytree": 0.8, "device": "cpu", "eval_metric": "logloss", "gamma": 0.0, "importance_type": "gain", "learning_rate": 0.03, "max_bin": 256, "max_depth": 3, "min_child_weight": 10, "n_estimators": 200, "n_jobs": 1, "objective": "binary:logistic", "random_state": 42, "reg_alpha": 0.0, "reg_lambda": 5.0, "scale_pos_weight": 1.0, "subsample": 0.8, "tree_method": "hist", "verbosity": 0}`.
+
+## Classification and ranking
+
+| Partition | Model | Pooled AUC | Within-quarter AUC | Accuracy | Log loss | Brier | Precision@5 | Within-quarter Spearman |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| validation | logistic_regression | 0.5294 | 0.5276 | 51.73% | 0.6920 | 0.2494 | 63.00% | 0.0694 |
+| validation | xgboost | 0.5012 | 0.5136 | 49.39% | 0.6959 | 0.2513 | 61.00% | 0.0462 |
+| historical_evaluation | logistic_regression | 0.4983 | 0.5339 | 49.54% | 0.6973 | 0.2520 | 48.18% | 0.0587 |
+| historical_evaluation | xgboost | 0.5010 | 0.5236 | 49.44% | 0.6979 | 0.2524 | 47.73% | 0.0329 |
+
+Accuracy, precision, recall and F1 use a fixed threshold of 0.5. Full metrics, TN/FP/FN/TP and undefined-quarter counts are in classification_metrics.csv. Quarterly AUC excludes single-class quarters; quarterly Spearman excludes constant scores or outcomes. Their actual dates are retained as missing values in quarterly_classification_metrics.csv. Pooled AUC includes between-date probability changes and is distinct from within-quarter ranking quality.
+
+## Monthly-frequency investment metrics
+
+| Strategy | Cost bps | CAGR | Volatility | Sharpe | Sortino | Max drawdown | Final $100 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Momentum | 0 | 13.62% | 21.22% | 0.618 | 1.014 | -25.24% | $407.42 |
+| Momentum | 10 | 13.31% | 21.21% | 0.606 | 0.990 | -25.55% | $395.44 |
+| Momentum | 25 | 12.85% | 21.20% | 0.587 | 0.955 | -26.02% | $378.11 |
+| Logistic Regression | 0 | 16.35% | 18.84% | 0.799 | 1.350 | -22.09% | $529.10 |
+| Logistic Regression | 10 | 16.08% | 18.84% | 0.787 | 1.325 | -22.09% | $515.80 |
+| Logistic Regression | 25 | 15.68% | 18.83% | 0.769 | 1.289 | -22.09% | $496.47 |
+| XGBoost | 0 | 12.38% | 21.35% | 0.565 | 0.950 | -34.86% | $361.23 |
+| XGBoost | 10 | 12.10% | 21.35% | 0.553 | 0.927 | -34.98% | $351.14 |
+| XGBoost | 25 | 11.66% | 21.35% | 0.535 | 0.893 | -35.16% | $336.53 |
+| Equal-weight 49 | 0 | 11.57% | 16.57% | 0.631 | 0.985 | -25.64% | $333.39 |
+| Equal-weight 49 | 10 | 11.54% | 16.57% | 0.630 | 0.982 | -25.64% | $332.61 |
+| Equal-weight 49 | 25 | 11.51% | 16.57% | 0.628 | 0.979 | -25.64% | $331.44 |
+| Broad market | 0 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+| Broad market | 10 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+| Broad market | 25 | 13.32% | 15.54% | 0.764 | 1.196 | -24.84% | $395.52 |
+
+## Research questions
+
+- Logistic Regression evaluation Precision@5 is 48.18%, versus momentum 45.91% (difference +2.27 percentage points). Validation group A→B changes best Precision@5 by +11.00 points; B→C changes it by -5.00 points. Each group has its own small prescribed parameter search, so this is a best-per-group comparison.
+- Logistic Regression gross CAGR 16.35%, volatility 18.84%, Sharpe 0.799, average quarterly turnover 57.81%; momentum counterparts are 13.62%, 21.22%, 0.618 and 67.82%.
+- XGBoost evaluation Precision@5 is 47.73%, versus momentum 45.91% (difference +1.82 percentage points). Validation group A→B changes best Precision@5 by +4.00 points; B→C changes it by -1.00 points. Each group has its own small prescribed parameter search, so this is a best-per-group comparison.
+- XGBoost gross CAGR 12.38%, volatility 21.35%, Sharpe 0.565, average quarterly turnover 64.34%; momentum counterparts are 13.62%, 21.22%, 0.618 and 67.82%.
+- XGBoost minus Logistic Regression: evaluation Precision@5 difference -0.45 points and gross CAGR difference -3.97 points. Higher hit rates need not imply higher wealth: return magnitudes, timing and turnover also matter. These finite-sample differences are not significance claims.
+- Logistic Regression CAGR at 0/10/25 bps: 16.35% / 16.08% / 15.68%.
+- XGBoost CAGR at 0/10/25 bps: 12.38% / 12.10% / 11.66%.
+
+## Probability reliability
+
+- validation, logistic_regression: mean probability 0.516, observed positive fraction 0.516, 10-bin ECE 0.0105. Mean predicted-class confidence is 0.86 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- validation, xgboost: mean probability 0.522, observed positive fraction 0.516, 10-bin ECE 0.0438. Mean predicted-class confidence is 4.38 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- historical_evaluation, logistic_regression: mean probability 0.506, observed positive fraction 0.463, 10-bin ECE 0.0422. Mean predicted-class confidence is 3.31 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+- historical_evaluation, xgboost: mean probability 0.508, observed positive fraction 0.463, 10-bin ECE 0.0450. Mean predicted-class confidence is 3.74 percentage points above empirical accuracy, indicating overconfidence on this aggregate diagnostic.
+
+Reliability is not uniform across probability bins. Counts are saved in calibration_bins.csv; sparse bins and clustered financial observations make these estimates uncertain. No probability calibrator or optimized threshold was fitted.
+
+## Interpretation of features
+
+Logistic numerical coefficients multiply standardized features (one development-sample SD); categorical effects are one-hot log-odds terms relative to the common intercept with all categories retained under L2. Positive coefficients increase predicted log-odds and negative coefficients decrease them, conditional on the other inputs. They are not causal effects.
+
+Shared market-context variables add the same logit offset to all industries at a date in an additive Logistic Regression model with fixed coefficients. They cannot directly reorder those industries, although they change probability levels. Refitting a different feature group can change the other coefficients and thus rankings. XGBoost may learn context-by-industry-feature interactions that alter relative rankings.
+
+- logistic_numeric_coefficient: numeric__momentum_12_1=0.12442; numeric__volatility_63d=0.09758; numeric__momentum_6m=-0.08096; numeric__momentum_1m=0.07251; numeric__volatility_ratio_21_252=-0.07226.
+- logistic_industry_coefficient: industry__industry_Gold=-0.23205; industry__industry_Other=-0.17395; industry__industry_Fin=0.11498; industry__industry_Cnstr=-0.11240; industry__industry_ElcEq=0.11130.
+- xgboost_raw_aggregated_gain: industry=0.79458; momentum_12_1=0.03575; beta_252d=0.03209; drawdown_252d=0.02950; volatility_ratio_21_252=0.02839.
+- validation_permutation: volatility_63d=-0.00272; momentum_6m=0.00089; drawdown_252d=0.00086; industry=0.00081; volatility_ratio_21_252=0.00037.
+
+XGBoost gain is normalized across encoded inputs; industry dummy gains are summed as a descriptive group contribution. Validation permutation uses the training-only selected XGBoost, five repetitions, seed 42. Industry-varying features are shuffled within quarters; shared context values are permuted across whole quarters. Its importance is log-loss increase (also records Precision@5 decline). Correlated predictors and this small selection-used validation sample limit interpretation. No importance result changed features or models.
+
+## Portfolio accounting and cash-start reconciliation
+
+All portfolios use the original backtest.run_backtest engine with additional decision-date allocations. Core buy_and_hold, one_way_turnover, apply_cost and investment_metrics functions are reused. All four active strategies begin from cash in January 2015, initially incurring turnover=1; the market remains an uncharged published benchmark. The selected stocks start at 20% each and drift for three months without monthly rebalancing.
+
+Gross baseline returns exactly reconcile to Task 2. Subsequent costs also match; only the initial January 2015 cost differs from Task 2's continuous-history portfolios. The terminal wealth ratio is (1−c)/(1−c*T_old_first). baseline_reconciliation.csv verifies this for all cost rates. Momentum's previously reported 67.36% average turnover belongs to continuous-history accounting; cash-start turnover is shown above. Prior files are not overwritten.
+
+One-way turnover is half absolute changes in risky weights plus cash; fee=c*T is charged before first-month return, net=(1−fee)*(1+gross)−1. Rates apply once to one-way turnover, not separately to both sides. This is an illustrative proportional-cost approximation. Monthly volatility and Sharpe use sample standard deviations and sqrt(12); Sharpe uses matched RF excess returns. Sortino uses the RMS of negative RF excess returns over all observations and sqrt(12). CAGR compounds wealth; maximum drawdown includes initial wealth. Quarterly-frequency comparisons are also provided.
+
+## Limitations
+
+Only 20 validation quarters support selection among 36 candidates; small differences and multiple comparisons can overfit validation. Monthly training targets overlap and industries share shocks, so rows are not independent. Fixed models do not retrain during evaluation. 2015–2025 was already inspected for baseline results and is historical evaluation, not a pristine holdout. The revised French portfolios are research portfolios, not directly tradable ETFs; historical publication timestamps are unverified. Training and validation labels through December 2014 are assumed usable before January 2015, under the same month-end availability assumption. Transaction costs, capacity and timing are not empirical execution guarantees. No causal, significance or future-performance claim is made. No risk model, macro data, optimizer, calibration, new predictor or periodic refitting was added.
+"""The 15 specified raw predictors, using information through each decision date."""
+
+import numpy as np
+import pandas as pd
+
+OPPORTUNITY_FEATURES = [
+    "momentum_1m", "momentum_6m", "momentum_12_1", "volatility_63d",
+    "volatility_ratio_21_252", "drawdown_252d", "beta_252d", "market_momentum_3m",
+    "market_volatility_63d", "market_breadth_3m", "smb_3m", "hml_3m", "industry",
+]
+RISK_FEATURES = [
+    "volatility_21d", "volatility_63d", "volatility_252d", "volatility_ratio_21_252",
+    "drawdown_252d", "beta_252d", "market_volatility_63d", "industry",
+]
+GROUP_A = ["momentum_1m", "momentum_6m", "momentum_12_1", "industry"]
+GROUP_B = ["volatility_63d", "volatility_ratio_21_252", "drawdown_252d", "beta_252d"]
+GROUP_C = ["market_momentum_3m", "market_volatility_63d", "market_breadth_3m", "smb_3m", "hml_3m"]
+RAW_FEATURES = [
+    "momentum_1m", "momentum_6m", "momentum_12_1", "volatility_21d", "volatility_63d",
+    "volatility_252d", "volatility_ratio_21_252", "drawdown_252d", "beta_252d",
+    "market_momentum_3m", "market_volatility_63d", "market_breadth_3m", "smb_3m", "hml_3m", "industry",
+]
+NUMERIC_FEATURES = [name for name in RAW_FEATURES if name != "industry"]
+
+
+def prepare_frame(frame, monthly=False):
+    result = frame.copy()
+    dates = pd.DatetimeIndex(result.index)
+    if dates.isna().any() or result.columns.has_duplicates:
+        raise ValueError("Invalid dates or duplicate identifiers")
+    result.index = dates.to_period("M") if monthly else dates
+    if result.index.has_duplicates:
+        raise ValueError("Duplicate observation dates")
+    return result.sort_index().replace([np.inf, -np.inf], np.nan)
+
+
+def valid_total_returns(frame):
+    return frame.where(np.isfinite(frame) & (frame >= -1))
+
+
+def compound_window(frame):
+    """Any missing observation invalidates the entire column's calendar window."""
+    return (1 + frame).prod(axis=0, skipna=False) - 1
+
+
+def annualized_volatility(frame, required):
+    if len(frame) != required:
+        return pd.Series(np.nan, index=frame.columns)
+    return frame.std(axis=0, ddof=1, skipna=False) * np.sqrt(252)
+
+
+def maximum_drawdown(frame, required=252):
+    if len(frame) != required:
+        return pd.Series(np.nan, index=frame.columns)
+    returns = valid_total_returns(frame).to_numpy(dtype=float)
+    wealth = np.vstack([np.ones(frame.shape[1]), np.cumprod(1 + returns, axis=0)])
+    peaks = np.maximum.accumulate(wealth, axis=0)
+    drawdowns = wealth / peaks - 1
+    return pd.Series(np.min(drawdowns, axis=0), index=frame.columns)
+
+
+def market_beta(industry, factors, required=252):
+    """Require exact date alignment, finite pairs and a positive sample variance."""
+    empty = pd.Series(np.nan, index=industry.columns)
+    if len(industry) != required or not industry.index.equals(factors.index):
+        return empty
+    market_excess = factors.market_return - factors.risk_free_rate
+    if not np.isfinite(market_excess).all():
+        return empty
+    variance = market_excess.var(ddof=1)
+    if not np.isfinite(variance) or variance <= 0:
+        return empty
+    industry_excess = industry.sub(factors.risk_free_rate, axis=0)
+    centered_industry = industry_excess - industry_excess.mean(axis=0)
+    centered_market = market_excess - market_excess.mean()
+    covariance = centered_industry.mul(centered_market, axis=0).sum(axis=0, skipna=False) / (required - 1)
+    return covariance / variance
+
+
+def build_features(monthly_industry, daily_industry, monthly_factors, daily_factors, decision_dates):
+    monthly = valid_total_returns(prepare_frame(monthly_industry, monthly=True))
+    daily = valid_total_returns(prepare_frame(daily_industry))
+    market_monthly = prepare_frame(monthly_factors, monthly=True)
+    market_daily = prepare_frame(daily_factors)
+    if list(monthly.columns) != list(daily.columns):
+        raise ValueError("Monthly/daily industry identifiers must match")
+    # A calendar mismatch is retained as NaN, never hidden by an inner join/dropna.
+    calendar = daily.index.union(market_daily.index).sort_values()
+    daily = daily.reindex(calendar)
+    market_daily = market_daily.reindex(calendar)
+    panels, audits = [], []
+    for date in pd.DatetimeIndex(decision_dates):
+        month = date.to_period("M")
+        if date != month.to_timestamp("M"):
+            raise ValueError("Decision dates must be calendar month-end")
+        history6 = monthly.reindex(pd.period_range(end=month, periods=6, freq="M"))
+        history11 = monthly.reindex(pd.period_range(end=month - 1, periods=11, freq="M"))
+        history3 = monthly.reindex(pd.period_range(end=month, periods=3, freq="M"))
+        market3 = market_monthly.reindex(history3.index)
+        historical_daily = daily.loc[:date].tail(252)
+        historical_market = market_daily.loc[:date].tail(252)
+        feature = pd.DataFrame(index=monthly.columns)
+        feature["momentum_1m"] = monthly.reindex([month]).iloc[0]
+        feature["momentum_6m"] = compound_window(history6)
+        feature["momentum_12_1"] = compound_window(history11)
+        for count in [21, 63, 252]:
+            feature[f"volatility_{count}d"] = annualized_volatility(historical_daily.tail(count), count)
+        feature["volatility_ratio_21_252"] = feature.volatility_21d / feature.volatility_252d.replace(0, np.nan)
+        feature["drawdown_252d"] = maximum_drawdown(historical_daily)
+        feature["beta_252d"] = market_beta(historical_daily, historical_market)
+        feature["market_momentum_3m"] = compound_window(valid_total_returns(market3[["market_return"]])).iloc[0]
+        feature["market_volatility_63d"] = annualized_volatility(valid_total_returns(historical_market[["market_return"]].tail(63)), 63).iloc[0]
+        three_month_returns = compound_window(history3)
+        eligible = three_month_returns.notna()
+        count = int(eligible.sum())
+        feature["market_breadth_3m"] = float((three_month_returns[eligible] > 0).sum() / count) if count else np.nan
+        feature["smb_3m"] = market3.size_factor_return.sum(skipna=False)
+        feature["hml_3m"] = market3.value_factor_return.sum(skipna=False)
+        feature = feature.replace([np.inf, -np.inf], np.nan)
+        feature.index.name = "industry"
+        feature = feature.reset_index()
+        feature.insert(0, "decision_date", date)
+        feature["breadth_eligible_industries"] = count  # Audit metadata, never a predictor.
+        panels.append(feature)
+        audits.append({"decision_date": date, "daily_window_start": historical_daily.index.min() if len(historical_daily) else pd.NaT,
+                       "daily_window_end": historical_daily.index.max() if len(historical_daily) else pd.NaT,
+                       "daily_window_rows": len(historical_daily), "breadth_eligible_industries": count})
+    panel = pd.concat(panels, ignore_index=True)
+    panel["industry"] = panel.industry.astype("category")
+    return panel, pd.DataFrame(audits)
+"""Three-month future outcomes and partitions defined by outcome dates."""
+
+import numpy as np
+import pandas as pd
+
+from feature_engineering import prepare_frame, valid_total_returns, compound_window
+
+PARTITIONS = {
+    "train": ("1990-01-01", "2009-12-31"),
+    "validation": ("2010-01-01", "2014-12-31"),
+    "historical_evaluation": ("2015-01-01", "2025-12-31"),
+}
+TARGET_COLUMNS = ["future_industry_return_3m", "future_market_return_3m", "future_excess_return_3m",
+                  "target_outperformance", "target_volatility_3m"]
+
+
+def target_bounds(decision_date):
+    month = pd.Timestamp(decision_date).to_period("M")
+    return (month + 1).start_time.normalize(), (month + 3).to_timestamp("M")
+
+
+def partition_for_window(start, end, cutoff="2025-12-31"):
+    if end > pd.Timestamp(cutoff):
+        return "excluded_after_cutoff"
+    for name, (first, last) in PARTITIONS.items():
+        if start >= pd.Timestamp(first) and end <= pd.Timestamp(last):
+            return name
+    return "purged_boundary"
+
+
+def build_targets(monthly_industry, daily_industry, monthly_factors, daily_factors,
+                  decision_dates, cutoff="2025-12-31"):
+    monthly = valid_total_returns(prepare_frame(monthly_industry, monthly=True))
+    daily = valid_total_returns(prepare_frame(daily_industry))
+    market_monthly = prepare_frame(monthly_factors, monthly=True)
+    reference = prepare_frame(daily_factors)
+    panels = []
+    for date in pd.DatetimeIndex(decision_dates):
+        start, end = target_bounds(date)
+        frame = pd.DataFrame(index=monthly.columns)
+        for column in TARGET_COLUMNS:
+            frame[column] = np.nan
+        frame["target_start_date"], frame["target_end_date"] = start, end
+        frame["split"] = partition_for_window(start, end, cutoff)
+        frame["is_quarter_end"] = date.month in (3, 6, 9, 12)
+        frame["target_daily_expected_count"] = 0
+        frame["target_daily_valid_count"] = 0
+        frame["opportunity_target_status"] = "after_cutoff"
+        frame["risk_target_status"] = "after_cutoff"
+        if end <= pd.Timestamp(cutoff):
+            months = pd.period_range(start.to_period("M"), end.to_period("M"), freq="M")
+            future_industry = compound_window(monthly.reindex(months))
+            future_market = compound_window(valid_total_returns(market_monthly.reindex(months)[["market_return"]])).iloc[0]
+            frame["future_industry_return_3m"] = future_industry
+            frame["future_market_return_3m"] = future_market
+            frame["future_excess_return_3m"] = future_industry - future_market
+            complete = future_industry.notna() & np.isfinite(future_market)
+            frame.loc[complete, "target_outperformance"] = (future_industry[complete] > future_market).astype(int)
+            frame["opportunity_target_status"] = np.where(complete, "complete", "missing_future_monthly_returns")
+            expected = reference.index[(reference.index >= start) & (reference.index <= end)]
+            industry_dates = daily.index[(daily.index >= start) & (daily.index <= end)]
+            aligned = daily.reindex(expected)
+            valid_counts = aligned.notna().sum()
+            frame["target_daily_expected_count"] = len(expected)
+            frame["target_daily_valid_count"] = valid_counts
+            # Reference coverage must reach the calendar endpoint (or later), not merely
+            # contain a few early observations in its last month. No fixed 63-day assumption.
+            full_reference = len(expected) >= 2 and reference.index.min() <= start and reference.index.max() >= end
+            full_reference = full_reference and len(expected.to_period("M").unique()) == 3
+            extra_industry_dates = industry_dates.difference(expected)
+            if not full_reference:
+                frame["risk_target_status"] = "incomplete_reference_calendar"
+            elif len(extra_industry_dates):
+                frame["risk_target_status"] = "industry_dates_absent_from_reference"
+            else:
+                valid = valid_counts == len(expected)
+                frame.loc[valid, "target_volatility_3m"] = aligned.loc[:, valid].std(ddof=1, skipna=False) * np.sqrt(252)
+                frame["risk_target_status"] = np.where(valid, "complete", "missing_required_daily_returns")
+        frame.index.name = "industry"
+        frame = frame.reset_index()
+        frame.insert(0, "decision_date", date)
+        panels.append(frame)
+    result = pd.concat(panels, ignore_index=True)
+    result["target_outperformance"] = result.target_outperformance.astype("Int64")
+    return result
+
+
+def mark_eligibility(panel, opportunity_features, risk_features):
+    panel = panel.copy()
+    temporal = panel.split.isin(PARTITIONS)
+    opportunity_complete = panel[opportunity_features].notna().all(axis=1)
+    risk_complete = panel[risk_features].notna().all(axis=1)
+    panel["eligible_opportunity"] = temporal & opportunity_complete & panel.target_outperformance.notna()
+    panel["eligible_risk"] = temporal & risk_complete & panel.target_volatility_3m.notna()
+    panel["eligible_supervised"] = panel.eligible_opportunity & panel.eligible_risk
+    reasons = []
+    for row_index, row in panel.iterrows():
+        reason = []
+        if not temporal.loc[row_index]:
+            reason.append(row.split)
+        if not opportunity_complete.loc[row_index]:
+            reason.append("incomplete_opportunity_features")
+        if not risk_complete.loc[row_index]:
+            reason.append("incomplete_risk_features")
+        if pd.isna(row.target_outperformance):
+            reason.append("missing_classification_target")
+        if pd.isna(row.target_volatility_3m):
+            reason.append("missing_volatility_target")
+        reasons.append(";".join(reason) if reason else "eligible")
+    panel["exclusion_reason"] = reasons
+    return panel
+"""Predeclared opportunity experiments, validation selection, then frozen evaluation."""
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import importlib.metadata
+import itertools
+import json
+from pathlib import Path
+import warnings
+
+import joblib
+import numpy as np
+import pandas as pd
+from scipy.stats import spearmanr
+from sklearn.compose import ColumnTransformer
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (roc_auc_score, accuracy_score, balanced_accuracy_score,
+                             precision_score, recall_score, f1_score, log_loss,
+                             brier_score_loss, confusion_matrix)
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from xgboost import XGBClassifier
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "results/opportunity"
+MANIFEST_PATH = ROOT / "results/features/feature_manifest.json"
+TARGET = "target_outperformance"
+FAMILIES = ["logistic_regression", "xgboost"]
+CONTEXT_FEATURES = ["market_momentum_3m", "market_volatility_63d", "market_breadth_3m", "smb_3m", "hml_3m"]
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_json(path, data):
+    def safe(value):
+        if isinstance(value, dict):
+            return {key: safe(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [safe(item) for item in value]
+        if isinstance(value, float) and not np.isfinite(value):
+            return str(value)
+        return value
+    Path(path).write_text(json.dumps(safe(data), indent=2, allow_nan=False) + "\n")
+
+
+def load_manifest():
+    manifest = json.loads(MANIFEST_PATH.read_text())
+    groups = manifest["future_ablation_experiments"]
+    if [len(groups[g]) for g in "ABC"] != [4, 8, 13] or set(groups["C"]) != set(manifest["opportunity_features"]):
+        raise ValueError("Unexpected opportunity feature contract")
+    return manifest
+
+
+def load_panel(quarterly=False):
+    filename = "industry_ml_quarterly.csv" if quarterly else "industry_ml_panel.csv"
+    return pd.read_csv(ROOT / "data/processed" / filename,
+                       parse_dates=["decision_date", "target_start_date", "target_end_date"],
+                       dtype={"industry": "str", TARGET: "Int64"})
+
+
+def filter_partition(panel, splits):
+    """Membership uses target periods, not decision years."""
+    allowed = {"train": ("1990-01-01", "2009-12-31"), "validation": ("2010-01-01", "2014-12-31"),
+               "historical_evaluation": ("2015-01-01", "2025-12-31")}
+    if not set(splits).issubset(allowed):
+        raise ValueError("Unknown partition")
+    selected = panel.loc[panel.eligible_opportunity & panel.split.isin(splits)].copy()
+    for name in splits:
+        rows = selected.loc[selected.split == name]
+        first, last = allowed[name]
+        if not ((rows.target_start_date >= first) & (rows.target_end_date <= last)).all():
+            raise ValueError("Target crosses partition boundary")
+    if selected[TARGET].isna().any() or selected.duplicated(["decision_date", "industry"]).any():
+        raise ValueError("Missing label or duplicate panel key")
+    return selected.sort_values(["decision_date", "industry"]).reset_index(drop=True)
+
+
+def model_matrix(frame, features, manifest):
+    if len(features) != len(set(features)) or not set(features).issubset(manifest["opportunity_features"]):
+        raise ValueError("Feature list violates opportunity manifest")
+    if set(features) & set(manifest["prohibited_model_inputs"]):
+        raise ValueError("Prohibited model input")
+    result = frame.loc[:, features].copy()
+    numeric = [feature for feature in features if feature != "industry"]
+    if result.isna().any().any() or not np.isfinite(result[numeric]).all().all():
+        raise ValueError("Incomplete or invalid model input")
+    result["industry"] = result.industry.astype(str)
+    return result
+
+
+def make_pipeline(family, features, parameters):
+    numeric = [name for name in features if name != "industry"]
+    numeric_transform = StandardScaler() if family == "logistic_regression" else "passthrough"
+    transform = ColumnTransformer([
+        ("numeric", numeric_transform, numeric),
+        ("industry", OneHotEncoder(handle_unknown="ignore", sparse_output=False, drop=None), ["industry"]),
+    ], remainder="drop", sparse_threshold=0)
+    if family == "logistic_regression":
+        # sklearn 1.9 expresses pure L2 using l1_ratio=0; penalty is deprecated.
+        model = LogisticRegression(**parameters)
+    elif family == "xgboost":
+        model = XGBClassifier(**parameters)
+    else:
+        raise ValueError("Unknown model family")
+    pipeline = Pipeline([("preprocess", transform), ("classifier", model)])
+    pipeline.opportunity_features_ = list(features)
+    return pipeline
+
+
+def fit_pipeline(family, features, parameters, development, manifest, permitted_splits):
+    if not set(permitted_splits).issubset({"train", "validation"}):
+        raise ValueError("Historical evaluation data cannot be used for fitting")
+    if development.empty or not development.split.isin(permitted_splits).all():
+        raise ValueError("Fit rows are outside permitted development partitions")
+    checked = filter_partition(development, permitted_splits)
+    if len(checked) != len(development):
+        raise ValueError("Ineligible development rows")
+    X = model_matrix(checked, features, manifest)
+    model = make_pipeline(family, features, parameters)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ConvergenceWarning)
+        model.fit(X, checked[TARGET].astype(int))
+    model.fit_audit_ = {"rows": len(checked), "splits": sorted(checked.split.unique().tolist()),
+                        "last_target_date": str(checked.target_end_date.max().date()),
+                        "first_decision_date": str(checked.decision_date.min().date()),
+                        "last_decision_date": str(checked.decision_date.max().date()),
+                        "feature_order": features,
+                        "fit_data_sha256": hashlib.sha256(checked[["decision_date", *features, TARGET]].to_csv(index=False).encode()).hexdigest()}
+    return model
+
+
+def predict_matrix(model, X):
+    """Reject extra columns before the pipeline sees them."""
+    if list(X.columns) != model.opportunity_features_:
+        raise ValueError("Prediction columns/order differ from model's feature contract")
+    p = model.predict_proba(X)[:, 1]
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("Invalid probabilities")
+    return p
+
+
+def rank_predictions(keys, probabilities, universe_size=49, k=5):
+    ranked = keys[["decision_date", "industry"]].copy()
+    ranked["predicted_probability"] = probabilities
+    if ranked.duplicated(["decision_date", "industry"]).any():
+        raise ValueError("Duplicate prediction keys")
+    counts = ranked.groupby("decision_date").size()
+    if not counts.eq(universe_size).all() or universe_size < k:
+        raise ValueError("Every quarter needs the full universe")
+    if not np.isfinite(ranked.predicted_probability).all() or not ranked.predicted_probability.between(0, 1).all():
+        raise ValueError("Invalid probabilities")
+    ranked = ranked.sort_values(["decision_date", "predicted_probability", "industry"], ascending=[True, False, True], kind="stable")
+    ranked["predicted_rank"] = ranked.groupby("decision_date").cumcount() + 1
+    ranked["selected"] = ranked.predicted_rank <= k
+    return ranked.reset_index(drop=True)
+
+
+def predict_panel(model, frame, manifest, model_id, universe_size=49):
+    X = model_matrix(frame, model.opportunity_features_, manifest)
+    probabilities = predict_matrix(model, X)
+    ranked = rank_predictions(frame, probabilities, universe_size=universe_size)
+    # Outcomes are attached only after prediction and ranking are finished.
+    metadata = frame[["decision_date", "industry", TARGET, "future_excess_return_3m",
+                      "future_industry_return_3m", "future_market_return_3m", "target_start_date", "target_end_date"]]
+    predictions = ranked.merge(metadata, on=["decision_date", "industry"], validate="one_to_one")
+    predictions.insert(2, "model_id", model_id)
+    return predictions
+
+
+def classification_metrics(predictions):
+    y = predictions[TARGET].astype(int)
+    p = predictions.predicted_probability.to_numpy(dtype=float)
+    labels = (p >= .5).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y, labels, labels=[0, 1]).ravel()
+    quarterly = []
+    for date, group in predictions.groupby("decision_date", sort=True):
+        actual = group[TARGET].astype(int)
+        auc = roc_auc_score(actual, group.predicted_probability) if actual.nunique() == 2 else np.nan
+        defined_rank = group.predicted_probability.nunique() > 1 and group.future_excess_return_3m.nunique() > 1
+        rho = float(spearmanr(group.predicted_probability, group.future_excess_return_3m).statistic) if defined_rank else np.nan
+        chosen = group.loc[group.selected]
+        if len(chosen) != 5:
+            raise ValueError("Precision@5 requires exactly five selected observations")
+        quarterly.append({"decision_date": date, "precision_at_5": float(chosen[TARGET].mean()),
+                          "selected_hits": int(chosen[TARGET].sum()), "roc_auc": auc, "spearman": rho})
+    quarters = pd.DataFrame(quarterly)
+    metrics = {"observations": len(y), "quarters": len(quarters),
+               "roc_auc": float(roc_auc_score(y, p)) if y.nunique() == 2 else np.nan,
+               "accuracy": accuracy_score(y, labels), "balanced_accuracy": balanced_accuracy_score(y, labels),
+               "precision": precision_score(y, labels, zero_division=0), "recall": recall_score(y, labels, zero_division=0),
+               "f1": f1_score(y, labels, zero_division=0), "log_loss": log_loss(y, p, labels=[0, 1]),
+               "brier_score": brier_score_loss(y, p), "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp),
+               "mean_quarterly_precision_at_5": float(quarters.precision_at_5.mean()),
+               "top5_hits": int(quarters.selected_hits.sum()), "mean_quarterly_roc_auc": float(quarters.roc_auc.mean()),
+               "mean_quarterly_spearman": float(quarters.spearman.mean()),
+               "undefined_quarterly_auc": int(quarters.roc_auc.isna().sum()),
+               "undefined_quarterly_spearman": int(quarters.spearman.isna().sum())}
+    return metrics, quarters
+
+
+def predefined_experiment(manifest):
+    candidates = []
+    for group, features in manifest["future_ablation_experiments"].items():
+        for C in [.01, .1, 1., 10.]:
+            params = {"C": C, "l1_ratio": 0., "solver": "lbfgs", "max_iter": 5000,
+                      "tol": 1e-6, "random_state": 42, "class_weight": None, "fit_intercept": True}
+            candidates.append({"candidate_id": f"lr_{group}_C{C:g}", "model_family": "logistic_regression",
+                               "feature_group": group, "features": features, "parameters": params})
+        for depth, count, rate in itertools.product([2, 3], [100, 200], [.03, .05]):
+            params = {"objective": "binary:logistic", "eval_metric": "logloss", "random_state": 42,
+                      "max_depth": depth, "n_estimators": count, "learning_rate": rate,
+                      "min_child_weight": 10, "subsample": .8, "colsample_bytree": .8, "reg_lambda": 5.,
+                      "reg_alpha": 0., "gamma": 0., "scale_pos_weight": 1., "tree_method": "hist",
+                      "device": "cpu", "n_jobs": 1, "max_bin": 256, "importance_type": "gain", "verbosity": 0}
+            candidates.append({"candidate_id": f"xgb_{group}_d{depth}_n{count}_lr{rate}", "model_family": "xgboost",
+                               "feature_group": group, "features": features, "parameters": params})
+    return {"recorded_before_training_utc": utc_now(), "random_state": 42, "candidates": candidates,
+            "candidate_count": len(candidates), "feature_manifest_sha256": sha256(MANIFEST_PATH),
+            "input_sha256": {name: sha256(ROOT / "data/processed" / name) for name in
+                             ["industry_ml_panel.csv", "industry_ml_quarterly.csv", "industry_returns_monthly.csv", "market_factors_monthly.csv"]},
+            "package_versions": {name: importlib.metadata.version(name) for name in ["scikit-learn", "xgboost", "pandas", "numpy", "scipy", "joblib"]},
+            "selection": "Maximize total top-5 hits over 20 quarters (equivalent to mean Precision@5); minimize validation log loss; finally ascending candidate_id for exact residual ties.",
+            "preprocessing": {"logistic": "StandardScaler numeric; pure L2 (l1_ratio=0 in sklearn 1.9)", "xgboost": "numeric passthrough",
+                              "industry": "OneHotEncoder(drop=None, handle_unknown=ignore, sparse_output=False); fitted only on permitted development rows"},
+            "validation": "980 quarterly rows; monthly train only for candidate fitting",
+            "final_fit": "14455 eligible monthly train+validation rows; freeze for all 44 evaluation quarters",
+            "threshold": .5, "k": 5, "cost_bps": [0, 10, 25], "calibration_bins": 10,
+            "permutation": {"repeats": 5, "random_state": 42, "model": "training-only validation-selected XGBoost",
+                            "scheme": "Industry-varying raw features shuffled within each quarter; shared context values shuffled across whole quarters; no refitting",
+                            "metrics": ["log_loss increase", "Precision@5 decrease"]},
+            "worked_quarters": ["2015-03-31", "2020-03-31", "2025-12-31"]}
+
+
+def select_winners(experiments):
+    ordered = experiments.sort_values(["top5_hits", "log_loss", "candidate_id"], ascending=[False, True, True])
+    return {family: ordered.loc[ordered.model_family == family, "candidate_id"].iloc[0] for family in FAMILIES}, ordered.candidate_id.iloc[0]
+
+
+def permutation_importance(model, validation, manifest, repeats=5):
+    features = model.opportunity_features_
+    X = model_matrix(validation, features, manifest)
+    base = predict_panel(model, validation, manifest, "xgboost")
+    baseline, _ = classification_metrics(base)
+    rng = np.random.default_rng(42)
+    rows = []
+    date_indices = list(validation.groupby("decision_date", sort=True).groups.values())
+    for feature in features:
+        losses, ranks = [], []
+        for repeat in range(repeats):
+            shuffled = X.copy()
+            if feature in CONTEXT_FEATURES:
+                values = np.array([X.loc[idx[0], feature] for idx in date_indices])
+                replacement = rng.permutation(values)
+                for idx, value in zip(date_indices, replacement):
+                    shuffled.loc[idx, feature] = value
+            else:
+                for idx in date_indices:
+                    shuffled.loc[idx, feature] = rng.permutation(X.loc[idx, feature].to_numpy())
+            p = predict_matrix(model, shuffled)
+            ranks_frame = rank_predictions(validation, p).merge(validation[["decision_date", "industry", TARGET, "future_excess_return_3m"]], on=["decision_date", "industry"])
+            metrics, _ = classification_metrics(ranks_frame)
+            losses.append(metrics["log_loss"] - baseline["log_loss"])
+            ranks.append(baseline["mean_quarterly_precision_at_5"] - metrics["mean_quarterly_precision_at_5"])
+        rows.append({"model_id": "xgboost", "stage": "train_only_validation", "feature": feature,
+                     "kind": "validation_permutation", "importance": float(np.mean(losses)),
+                     "std": float(np.std(losses, ddof=1)), "precision_at_5_decrease": float(np.mean(ranks)),
+                     "repeats": repeats})
+    return rows
+
+
+def model_importance(model, family):
+    transform = model.named_steps["preprocess"]
+    names = transform.get_feature_names_out()
+    classifier = model.named_steps["classifier"]
+    values = classifier.coef_[0] if family == "logistic_regression" else classifier.feature_importances_
+    rows = []
+    for name, value in zip(names, values):
+        is_industry = name.startswith("industry__")
+        raw = "industry" if is_industry else name.removeprefix("numeric__")
+        rows.append({"model_id": family, "stage": "final_train_validation", "feature": name, "raw_feature": raw,
+                     "kind": "logistic_industry_coefficient" if is_industry and family == "logistic_regression" else
+                             "logistic_numeric_coefficient" if family == "logistic_regression" else "xgboost_encoded_gain",
+                     "importance": float(value)})
+    if family == "logistic_regression":
+        rows.append({"model_id": family, "stage": "final_train_validation", "feature": "intercept", "kind": "intercept", "importance": float(classifier.intercept_[0])})
+    else:
+        for name in model.opportunity_features_:
+            total = sum(row["importance"] for row in rows if row["raw_feature"] == name)
+            rows.append({"model_id": family, "stage": "final_train_validation", "feature": name, "raw_feature": name,
+                         "kind": "xgboost_raw_aggregated_gain", "importance": total})
+    return rows
+
+
+def train_and_select():
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "models").mkdir(exist_ok=True)
+    manifest = load_manifest()
+    config = predefined_experiment(manifest)
+    write_json(OUT / "experiment_config.json", config)  # Before any fitting.
+    monthly, quarterly = load_panel(), load_panel(quarterly=True)
+    train = filter_partition(monthly, ["train"])
+    validation = filter_partition(quarterly, ["validation"])
+    assert len(train) == 11613 and len(validation) == 980
+    rows, fitted, predictions = [], {}, {}
+    for candidate in config["candidates"]:
+        cid, family = candidate["candidate_id"], candidate["model_family"]
+        model = fit_pipeline(family, candidate["features"], candidate["parameters"], train, manifest, ["train"])
+        pred = predict_panel(model, validation, manifest, cid)
+        metrics, _ = classification_metrics(pred)
+        rows.append({"candidate_id": cid, "model_family": family, "feature_group": candidate["feature_group"],
+                     "raw_feature_count": len(candidate["features"]), "parameters": json.dumps(candidate["parameters"], sort_keys=True), **metrics})
+        fitted[cid], predictions[cid] = model, pred
+        pd.DataFrame(rows).to_csv(OUT / "validation_experiments.csv", index=False)
+        print(f"{cid}: validation P@5={metrics['mean_quarterly_precision_at_5']:.3f}, log loss={metrics['log_loss']:.6f}", flush=True)
+    experiments = pd.DataFrame(rows)
+    winners, preferred = select_winners(experiments)
+    lookup = {c["candidate_id"]: c for c in config["candidates"]}
+    selected = {"selected_before_evaluation_utc": utc_now(), "experiment_config_sha256": sha256(OUT / "experiment_config.json"),
+                "selection_rule": config["selection"], "selected": {family: lookup[cid] for family, cid in winners.items()},
+                "overall_preferred_candidate": preferred, "overall_preferred_family": lookup[preferred]["model_family"]}
+    write_json(OUT / "selected_model_configs.json", selected)  # Lock before evaluation/refit.
+    final_training = filter_partition(monthly, ["train", "validation"])
+    assert len(final_training) == 14455
+    importances = permutation_importance(fitted[winners["xgboost"]], validation, manifest)
+    validation_predictions, metrics_rows, quarter_rows, model_audits = [], [], [], {}
+    for family, cid in winners.items():
+        candidate = lookup[cid]
+        pred = predictions[cid].copy()
+        pred["model_id"] = family
+        validation_predictions.append(pred)
+        metrics, per_quarter = classification_metrics(pred)
+        metrics_rows.append({"partition": "validation", "model_id": family, "candidate_id": cid, "fit_stage": "train_only", **metrics})
+        quarter_rows.append(per_quarter.assign(partition="validation", model_id=family))
+        joblib.dump(fitted[cid], OUT / "models" / f"{family}_train_only.joblib")
+        final = fit_pipeline(family, candidate["features"], candidate["parameters"], final_training, manifest, ["train", "validation"])
+        destination = OUT / "models" / f"{family}.joblib"
+        joblib.dump(final, destination)
+        reloaded = joblib.load(destination)
+        X = model_matrix(validation, candidate["features"], manifest)
+        np.testing.assert_array_equal(predict_matrix(final, X), predict_matrix(reloaded, X))
+        model_audits[family] = {**final.fit_audit_, "sha256": sha256(destination), "reload_predictions_identical": True,
+                               "validation_fit": fitted[cid].fit_audit_,
+                               "resolved_classifier_parameters": final.named_steps["classifier"].get_params()}
+        importances.extend(model_importance(final, family))
+    pd.concat(validation_predictions).to_csv(OUT / "validation_predictions.csv", index=False)
+    pd.DataFrame(metrics_rows).to_csv(OUT / "classification_metrics.csv", index=False)
+    pd.concat(quarter_rows).to_csv(OUT / "quarterly_classification_metrics.csv", index=False)
+    pd.DataFrame(importances).to_csv(OUT / "feature_importance.csv", index=False)
+    write_json(OUT / "model_provenance.json", {"frozen_utc": utc_now(), "models": model_audits,
+                                               "selected_configs_sha256": sha256(OUT / "selected_model_configs.json")})
+    print("Locked selection:", winners, "Overall preferred:", preferred, flush=True)
+
+
+def evaluate_frozen():
+    manifest = load_manifest()
+    selected = json.loads((OUT / "selected_model_configs.json").read_text())
+    provenance = json.loads((OUT / "model_provenance.json").read_text())
+    config = json.loads((OUT / "experiment_config.json").read_text())
+    assert provenance["selected_configs_sha256"] == sha256(OUT / "selected_model_configs.json")
+    assert selected["experiment_config_sha256"] == sha256(OUT / "experiment_config.json")
+    for name, expected in config["input_sha256"].items():
+        assert sha256(ROOT / "data/processed" / name) == expected
+    evaluation = filter_partition(load_panel(quarterly=True), ["historical_evaluation"])
+    assert len(evaluation) == 2156 and evaluation.decision_date.nunique() == 44
+    predictions, metrics_rows, quarter_rows = [], [], []
+    for family in FAMILIES:
+        path = OUT / "models" / f"{family}.joblib"
+        assert sha256(path) == provenance["models"][family]["sha256"]
+        model = joblib.load(path)
+        pred = predict_panel(model, evaluation, manifest, family)
+        predictions.append(pred)
+        metrics, per_quarter = classification_metrics(pred)
+        metrics_rows.append({"partition": "historical_evaluation", "model_id": family,
+                             "candidate_id": selected["selected"][family]["candidate_id"], "fit_stage": "frozen_train_validation", **metrics})
+        quarter_rows.append(per_quarter.assign(partition="historical_evaluation", model_id=family))
+        print(family, metrics, flush=True)
+    pd.concat(predictions).to_csv(OUT / "evaluation_predictions.csv", index=False)
+    prior = pd.read_csv(OUT / "classification_metrics.csv").query("partition == 'validation'")
+    pd.concat([prior, pd.DataFrame(metrics_rows)]).to_csv(OUT / "classification_metrics.csv", index=False)
+    prior_quarters = pd.read_csv(OUT / "quarterly_classification_metrics.csv").query("partition == 'validation'")
+    pd.concat([prior_quarters, *quarter_rows]).to_csv(OUT / "quarterly_classification_metrics.csv", index=False)
+    write_json(OUT / "evaluation_audit.json", {"evaluated_utc": utc_now(), "selection_was_locked": True,
+                                                "model_checksums_match": True, "rows_per_model": len(evaluation),
+                                                "quarters": 44, "industry_predictions_per_quarter": 49,
+                                                "selected_per_quarter": 5, "preferred_unchanged": selected["overall_preferred_candidate"]})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=["train", "evaluate"], default="train")
+    args = parser.parse_args()
+    train_and_select() if args.stage == "train" else evaluate_frozen()
